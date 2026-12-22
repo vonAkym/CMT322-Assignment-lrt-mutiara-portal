@@ -11,6 +11,10 @@ export const ROLE_NAMES = { admin: 'Admin', construction: 'Construction Team', g
 
 const StaffContext = createContext(null);
 
+// Staff are signed out after 15 minutes without a click, key press or scroll.
+const IDLE_MS = 15 * 60 * 1000;
+const LAST_ACTIVE = 'mutiarainfo-last-active';
+
 export function StaffProvider({ children }) {
   // ready is false until the saved session has been checked, so staff pages do not bounce to the login page on refresh.
   const [state, setState] = useState({ ready: false, user: null, profile: null });
@@ -37,6 +41,7 @@ export function StaffProvider({ children }) {
 
   // Signs in, then checks the account is staff. A resident account is signed out again straight away.
   const signIn = async (email, password) => {
+    localStorage.setItem(LAST_ACTIVE, Date.now());
     const { user } = await apiSignIn(email.trim(), password);
     const profile = await myProfile();
     if (!profile || !STAFF_ROLES.includes(profile.role)) {
@@ -48,7 +53,26 @@ export function StaffProvider({ children }) {
     return profile;
   };
 
-  const signOut = async () => { await apiSignOut(); };
+  const signOut = async () => {
+    localStorage.removeItem(LAST_ACTIVE);
+    await apiSignOut();
+  };
+
+  // Checks every 30 seconds. The time is kept in localStorage, so all open tabs share it.
+  useEffect(() => {
+    if (!staff) return undefined;
+    const isIdle = () => Date.now() - Number(localStorage.getItem(LAST_ACTIVE) || Date.now()) >= IDLE_MS;
+    const check = () => { if (isIdle()) signOut().catch(console.error); };
+    const active = () => { if (isIdle()) check(); else localStorage.setItem(LAST_ACTIVE, Date.now()); };
+    active();
+    const timer = setInterval(check, 30 * 1000);
+    const events = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((name) => window.addEventListener(name, active));
+    return () => {
+      clearInterval(timer);
+      events.forEach((name) => window.removeEventListener(name, active));
+    };
+  }, [staff]);
 
   return <StaffContext.Provider value={{ ...state, staff, signIn, signOut }}>{children}</StaffContext.Provider>;
 }
