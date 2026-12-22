@@ -48,7 +48,7 @@ export function pin(kind, item, onPick, options = {}) {
     icon: L.divIcon({ className: `mpin mpin-${kind}`, html: LETTER[kind] || '', iconSize: [size, size] }),
     interactive: !!onPick, keyboard: !!onPick, ...options,
   });
-  if (item.name) marker.bindTooltip(item.name, { direction: 'top', offset: [0, -size / 2] });
+  if (item.name) marker.bindTooltip(document.createTextNode(item.name), { direction: 'top', offset: [0, -size / 2] });
   if (onPick) {
     marker.on('click', onPick);
     marker.on('add', () => {
