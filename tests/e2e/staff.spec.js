@@ -3,7 +3,7 @@ import { test, expect, open, fakeSignIn, fakeAccounts, allow } from './helpers.j
 
 // The sign-in page logs refused sign-ins to the console (like every failed request on the site), and the browser
 // logs the refused HTTP 400. Both are expected in the tests where refusing is the point.
-const REFUSED = [/status of 400/, /Invalid login credentials/, /not a staff account/];
+const REFUSED = [/status of 400/, /Invalid login credentials/, /cannot sign in here/];
 
 const form = (page) => page.locator('main form');
 const header = (page) => page.locator('header.top');
@@ -18,7 +18,7 @@ async function signIn(page, password = 'correct-password') {
 test('staff pages send visitors to the sign-in page', async ({ page, errors }) => {
   for (const path of ['/admin', '/manage']) {
     await page.goto(`./#${path}`);
-    await expect(page.locator('h1')).toHaveText('Staff sign in');
+    await expect(page.locator('h1')).toHaveText('Sign in');
     await expect(page).toHaveURL(/#\/login$/);
   }
   void errors;
@@ -36,7 +36,7 @@ test('a wrong password is refused by the real Supabase project', async ({ page, 
 test('the form checks the fields before sending', async ({ page }) => {
   await open(page, '/login');
   await form(page).getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Enter your staff email, for example name@example.com.')).toBeVisible();
+  await expect(page.getByText('Enter your email, for example name@example.com.')).toBeVisible();
   await expect(page.getByText('Enter your password.')).toBeVisible();
   await expect(form(page).getByLabel('Email')).toBeFocused();
 });
@@ -45,7 +45,7 @@ test.describe('with a pretend staff account', () => {
   test('signs in, returns to the page asked for, and stays signed in after a refresh', async ({ page, errors }) => {
     await fakeSignIn(page, 'admin');
     await page.goto('./#/manage');
-    await expect(page.locator('h1')).toHaveText('Staff sign in');
+    await expect(page.locator('h1')).toHaveText('Sign in');
     await signIn(page);
     await expect(page.locator('h1')).toHaveText('Manage advisories');
     await expect(page).toHaveURL(/#\/manage$/);
@@ -96,17 +96,29 @@ test.describe('with a pretend staff account', () => {
     await expect(page).toHaveURL(/#\/$/);
     await expect(header(page).getByRole('button', { name: 'Sign in' })).toBeVisible();
     await page.goto('./#/admin');
-    await expect(page.locator('h1')).toHaveText('Staff sign in');
+    await expect(page.locator('h1')).toHaveText('Sign in');
     void errors;
   });
 
-  test('an account without a staff role is refused', async ({ page, errors }) => {
+  test('a resident signs in to the home page, but staff pages stay closed to them', async ({ page, errors }) => {
     await fakeSignIn(page, 'resident');
     await open(page, '/login');
     await signIn(page);
-    await expect(page.getByRole('alert')).toHaveText(/This account is not a staff account/);
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(header(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
     await page.goto('./#/admin');
-    await expect(page.locator('h1')).toHaveText('Staff sign in');
+    await expect(page.locator('h1')).toHaveText('Sign in');
+    await expect(page.getByRole('status')).toHaveText(/That page is for staff only/);
+    void errors;
+  });
+
+  test('an account with a role the site has no pages for is refused', async ({ page, errors }) => {
+    await fakeSignIn(page, 'business');
+    await open(page, '/login');
+    await signIn(page);
+    await expect(page.getByRole('alert')).toHaveText(/This account cannot sign in here/);
+    await page.goto('./#/admin');
+    await expect(page.locator('h1')).toHaveText('Sign in');
     allow(errors, ...REFUSED);
   });
 
