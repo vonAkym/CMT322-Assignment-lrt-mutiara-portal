@@ -1,13 +1,26 @@
-// Staff sign-in (Module 4, UC01): who is signed in, and whether they are staff.
+// Sign-in for staff (Module 4, UC01) and residents: who is signed in, and whether they are staff or a resident.
 // Supabase keeps the session in this browser, so a refresh or a new tab stays signed in until Sign out.
-// Any page can call useStaff() to read { ready, user, profile, staff } or to call signIn() and signOut().
+// Any page can call useStaff() to read { ready, user, profile, staff, resident } or to call signIn(), signUp() and signOut().
 import { createContext, useContext, useEffect, useState } from 'react';
 import { sb } from './supabase.js';
-import { myProfile, signIn as apiSignIn, signOut as apiSignOut } from '../modules/admin/api.js';
+import { myProfile, signIn as apiSignIn, signOut as apiSignOut, signUp as apiSignUp } from '../modules/admin/api.js';
 
 // The roles the database treats as staff (public.is_staff()). Residents and business owners are not staff.
 export const STAFF_ROLES = ['admin', 'construction', 'government'];
 export const ROLE_NAMES = { admin: 'Admin', construction: 'Construction Team', government: 'Government Officer' };
+// The role every new account gets (profiles.role defaults to it). Only an admin can change it.
+export const RESIDENT_ROLE = 'resident';
+
+// Where each kind of account lands after signing in, when it did not ask for a page of its own.
+export const HOME = { staff: '/admin', resident: '/' };
+
+// 'staff', 'resident', or null for a visitor (or an account with a role this site has no pages for, e.g. business).
+export const kindOf = (profile) => {
+  if (!profile) return null;
+  if (STAFF_ROLES.includes(profile.role)) return 'staff';
+  if (profile.role === RESIDENT_ROLE) return 'resident';
+  return null;
+};
 
 const StaffContext = createContext(null);
 
@@ -16,7 +29,7 @@ const IDLE_MS = 15 * 60 * 1000;
 const LAST_ACTIVE = 'mutiarainfo-last-active';
 
 export function StaffProvider({ children }) {
-  // ready is false until the saved session has been checked, so staff pages do not bounce to the login page on refresh.
+  // ready is false until the saved session has been checked, so protected pages do not bounce to the login page on refresh.
   const [state, setState] = useState({ ready: false, user: null, profile: null });
 
   useEffect(() => {
@@ -37,20 +50,37 @@ export function StaffProvider({ children }) {
     return () => { live = false; data.subscription.unsubscribe(); };
   }, []);
 
-  const staff = !!state.profile && STAFF_ROLES.includes(state.profile.role);
+  const kind = kindOf(state.profile);
+  const staff = kind === 'staff';
+  const resident = kind === 'resident';
 
-  // Signs in, then checks the account is staff. A resident account is signed out again straight away.
+  // Signs in a staff member or a resident. Any other account is signed out again straight away.
   const signIn = async (email, password) => {
     localStorage.setItem(LAST_ACTIVE, Date.now());
     const { user } = await apiSignIn(email.trim(), password);
     const profile = await myProfile();
-    if (!profile || !STAFF_ROLES.includes(profile.role)) {
+    if (!kindOf(profile)) {
       await apiSignOut();
-      throw new Error('This account is not a staff account. Ask an admin to give it a staff role.');
+      throw new Error('This account cannot sign in here. Ask an admin to check its role.');
     }
-    // Known now, so the staff page opens straight away instead of waiting for the sign-in event.
+    // Known now, so the next page opens straight away instead of waiting for the sign-in event.
     setState({ ready: true, user, profile });
     return profile;
+  };
+
+  // Creates a resident account. Returns { signedIn: true } when Supabase signs the person in straight away,
+  // or { confirm: true } when they must first open the link in the confirmation email.
+  const signUp = async (fullName, email, password) => {
+    const { user, session } = await apiSignUp(email.trim(), password, fullName.trim());
+    // With email confirmation on, Supabase does not say an email is taken (so nobody can test which emails have
+    // accounts): it answers with a user that has no identities instead.
+    if (user && !session && Array.isArray(user.identities) && user.identities.length === 0) {
+      throw new Error('User already registered');
+    }
+    if (!session) return { confirm: true };
+    const profile = await myProfile();
+    setState({ ready: true, user, profile });
+    return { signedIn: true };
   };
 
   const signOut = async () => {
@@ -74,7 +104,11 @@ export function StaffProvider({ children }) {
     };
   }, [staff]);
 
-  return <StaffContext.Provider value={{ ...state, staff, signIn, signOut }}>{children}</StaffContext.Provider>;
+  return (
+    <StaffContext.Provider value={{ ...state, kind, staff, resident, signIn, signUp, signOut }}>
+      {children}
+    </StaffContext.Provider>
+  );
 }
 
 export const useStaff = () => useContext(StaffContext);
