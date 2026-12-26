@@ -2,6 +2,7 @@
 // <site>#error=...&error_code=otp_expired when it is too old or was used before. The router also uses the part
 // after the #, so main.jsx calls this before the app starts: it lets Supabase read the link and sign the resident in,
 // then swaps the address for a real page (which also keeps the sign-in token out of the address bar and history).
+import { markActive } from './idle.js';
 
 // 'ok', 'problem', or null when the page was not opened from an email link.
 export function readEmailLink(hash) {
@@ -22,5 +23,6 @@ export async function openEmailLink(auth) {
     console.error(e);
     worked = false;
   }
+  if (worked) markActive(); // the link just signed them in, so an old time must not sign them out again
   window.history.replaceState(null, '', `${window.location.pathname}#/confirmed${worked ? '' : '?problem=1'}`);
 }

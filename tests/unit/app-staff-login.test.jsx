@@ -1,6 +1,6 @@
 // The whole app with its real routes, header and staff sign-in (Module 4, UC01).
 // The database is faked: sign-in answers come from the mocked admin api, and the session events from the fake client.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fake } from './helpers/fakeSupabase.js';
@@ -24,6 +24,7 @@ vi.mock('../../src/modules/advisories/api.js', async (orig) => ({
 }));
 
 const adminApi = await import('../../src/modules/admin/api.js');
+const advisoriesApi = await import('../../src/modules/advisories/api.js');
 const { default: App } = await import('../../src/App.jsx');
 
 const ADMIN = { full_name: 'Aisyah', role: 'admin' };
@@ -198,6 +199,38 @@ describe('sign-in form (UC01)', () => {
   });
 });
 
+describe('works beside the sign-in form', () => {
+  const works = () => screen.findByRole('complementary', { name: 'Works under way' });
+  const work = (id, o) => ({ id, title: `Work ${id}`, category: 'Schedule', severity: 'Low', state: 'Published', photo_paths: [], ...o });
+
+  it('shows three of the works under way, urgent ones first, and counts them all', async () => {
+    advisoriesApi.listAdvisories.mockResolvedValueOnce([work(1), work(2), work(3), work(4, { severity: 'High' })]);
+    await openApp('#/login');
+    const box = within(await works());
+    expect(await box.findByText('4 advisories under way today')).toBeInTheDocument();
+    expect(advisoriesApi.listAdvisories).toHaveBeenCalledWith({ status: 'Ongoing' });
+    expect(within(box.getByRole('list')).getAllByRole('link').map((l) => l.getAttribute('href')))
+      .toEqual(['#/advisories/4', '#/advisories/1', '#/advisories/2']);
+  });
+
+  it('points to the schedule when nothing is under way', async () => {
+    await openApp('#/login');
+    const box = within(await works());
+    expect(await box.findByText('No works are under way today.')).toBeInTheDocument();
+    expect(box.getByRole('link', { name: 'See what is planned' })).toHaveAttribute('href', '#/schedule');
+  });
+
+  it('keeps the form working when the works cannot be loaded', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    advisoriesApi.listAdvisories.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await openApp('#/login');
+    await waitFor(() => expect(log).toHaveBeenCalled());
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(within(await works()).queryByText(/under way today/)).not.toBeInTheDocument();
+    log.mockRestore();
+  });
+});
+
 describe('resident sign-up', () => {
   const createBtn = () => screen.getByRole('button', { name: 'Create account' });
   const fill = async (user, { name = 'Mei Ling', email = 'mei@example.com', password = 'longenough' } = {}) => {
@@ -349,5 +382,47 @@ describe('header', () => {
   it('shows the logo with the site name in the header and footer', async () => {
     await openApp('#/');
     expect(screen.getAllByRole('link', { name: 'MutiaraInfo, home' })).toHaveLength(2);
+  });
+});
+
+describe('sign-out after 15 minutes without activity', () => {
+  const MIN = 60 * 1000;
+  const KEY = 'mutiarainfo-last-active';
+  // Opens the home page signed in, with a clock the test moves by hand.
+  async function openAt(profile, lastActive) {
+    vi.useFakeTimers();
+    localStorage.clear();
+    if (lastActive) localStorage.setItem(KEY, Date.now() - lastActive);
+    window.location.hash = '#/';
+    adminApi.myProfile.mockResolvedValue(profile);
+    render(<App />);
+    act(() => fake.authListener('INITIAL_SESSION', profile ? { user: { id: 'u1' } } : null));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+  }
+  afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+
+  it.each([['staff', ADMIN], ['residents', RESIDENT]])('signs %s out once 15 minutes pass', async (_, profile) => {
+    await openAt(profile);
+    await act(() => vi.advanceTimersByTimeAsync(14 * MIN));
+    expect(adminApi.signOut).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(2 * MIN));
+    expect(adminApi.signOut).toHaveBeenCalled();
+  });
+  it('keeps a resident signed in while they are active', async () => {
+    await openAt(RESIDENT);
+    for (let i = 0; i < 3; i++) {
+      await act(() => vi.advanceTimersByTimeAsync(10 * MIN));
+      act(() => { window.dispatchEvent(new Event('keydown')); });
+    }
+    expect(adminApi.signOut).not.toHaveBeenCalled();
+  });
+  it('signs a resident out when they come back to a session left open too long', async () => {
+    await openAt(RESIDENT, 20 * MIN);
+    expect(adminApi.signOut).toHaveBeenCalled();
+  });
+  it('does nothing for visitors', async () => {
+    await openAt(null);
+    await act(() => vi.advanceTimersByTimeAsync(20 * MIN));
+    expect(adminApi.signOut).not.toHaveBeenCalled();
   });
 });

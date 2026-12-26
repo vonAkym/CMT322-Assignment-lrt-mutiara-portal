@@ -135,10 +135,10 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 ### Security
 
 - **Passwords** are hashed and checked by Supabase Auth. The site never stores them.
-- **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Visitors reach tickets only through two database functions, one to submit and one to track.
+- **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Only admins can change the name or role on an account. Visitors reach tickets only through two database functions, one to submit and one to track.
 - **Input checks** run in the form and again in the database (allowed values, text length, dates, photo type and size).
 - **Script injection:** React escapes text by default, and map marker names are shown as plain text.
-- **Sessions** end on sign-out, and staff are signed out after 15 minutes without activity.
+- **Sessions** end on sign-out, and staff and residents are signed out after 15 minutes without activity.
 - **HTTPS** is used for the site and every call to Supabase.
 
 ### Web engineering principles applied
@@ -188,7 +188,7 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 │   │   ├── supabase.js     the Supabase connection and small helpers
 │   │   ├── config.js       Supabase URL and anon key
 │   │   ├── ZoneSelect.jsx  area dropdown, Icon.jsx icons, util.js dates and lists
-│   │   ├── staff.jsx       sign-in for staff and residents, idle sign-out
+│   │   ├── staff.jsx       sign-in for staff and residents, idle sign-out (idle.js)
 │   │   └── styles.css      all styles
 │   └── modules/            one folder per module, each with api.js (database calls) and routes.jsx (pages)
 │       ├── advisories/     Module 1: home, advisories, advisory detail, schedule, Manage advisories, urgent banner

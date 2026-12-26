@@ -1,10 +1,11 @@
-// Report page: sends a complaint to the database and shows the ticket number.
+// Report page: sends a complaint to the database and shows the ticket number, with a QR code that opens its status.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { isPhotoOk } from '../../shared/supabase.js';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
 import { submitTicket } from './api.js';
 import { trackUrl } from './TrackPage.jsx';
+import TicketQr from './TicketQr.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 
 const CATEGORIES = ['Noise', 'Dust', 'Road damage', 'Safety hazard', 'Blocked access', 'Other'];
@@ -68,12 +69,13 @@ export default function ReportPage() {
           <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={sending}>{sending ? 'Sending…' : 'Submit complaint'}</button>
         </form>
         <div className="stack">
-          <div className="card"><h2>What happens next</h2><p>1. You submit the complaint.<br />2. You receive a ticket number.<br />3. The team reviews and replies.<br />4. You track progress with your ticket number.</p></div>
+          <div className="card"><h2>What happens next</h2><p>1. You submit the complaint.<br />2. You receive a ticket number and a QR code.<br />3. The team reviews and replies.<br />4. You track progress with your ticket number, or by scanning the QR code.</p></div>
           {ticket && (
             <div className="ok" role="status">
               <b>Your ticket number</b>
               <div style={{ fontSize: 24, fontWeight: 600 }}>{ticket}</div>
               <p>Keep it to track your complaint.</p>
+              <TicketQr ticketNo={ticket} />
               <button className="btn s" type="button" style={{ marginTop: 10 }} onClick={() => navigate(trackUrl(ticket))}>Track this ticket</button>
             </div>
           )}

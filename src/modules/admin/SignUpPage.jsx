@@ -5,9 +5,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { HOME, useStaff } from '../../shared/staff.jsx';
-import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { explain } from './LoginPage.jsx';
+import AuthPage from './AuthPage.jsx';
 import ResendLink from './ResendLink.jsx';
 
 export const MIN_PASSWORD = 8;
@@ -61,59 +61,57 @@ export default function SignUpPage() {
 
   if (sentTo) {
     return (
-      <section>
-        <PageHero kicker="Account" title="Check your email" sub="One more step before you can sign in." />
-        <div className="card stack" style={{ maxWidth: 640 }}>
+      <AuthPage title="Check your email" sub="One more step before you can sign in.">
+        <div className="auth-form">
           <p className="ok" role="status">We sent a confirmation link to <b>{sentTo}</b>. Open it to confirm the address is yours. You can't sign in until you do.</p>
           <p className="mut">No email after a few minutes? Check your spam folder, or send it again.</p>
           <ResendLink email={sentTo} justSent />
           <p><Link className="btn" to="/login" state={state}>Go to sign in</Link></p>
         </div>
-      </section>
+      </AuthPage>
     );
   }
 
   return (
-    <section>
-      <PageHero kicker="Account" title="Create a resident account" sub="Keep the complaints you report in one place and follow their progress." />
-      <div className="row r3">
-        <form className="card stack" noValidate onSubmit={submit} aria-describedby={formErr ? 'sf-err' : undefined}>
-          <div>
-            <label htmlFor="sn">Full name</label>
-            <input id="sn" className="in" autoComplete="name" maxLength={80}
-              aria-invalid={!!errs.name} aria-describedby={errs.name ? 'sn-err' : undefined} {...field('name')} />
-            {errs.name && <p className="err" id="sn-err">{errs.name}</p>}
-          </div>
-          <div>
-            <label htmlFor="se">Email</label>
-            <input id="se" className="in" type="email" autoComplete="email" inputMode="email" spellCheck={false}
-              aria-invalid={!!errs.email} aria-describedby={errs.email ? 'se-err' : undefined} {...field('email')} />
-            {errs.email && <p className="err" id="se-err">{errs.email}</p>}
-          </div>
-          <div>
-            <label htmlFor="sp">Password</label>
-            <div className="pw">
-              <input id="sp" className="in" type={show ? 'text' : 'password'} autoComplete="new-password"
-                aria-invalid={!!errs.password} aria-describedby={errs.password ? 'sp-err sp-hint' : 'sp-hint'} {...field('password')} />
-              <button type="button" className="pw-btn" aria-pressed={show} aria-controls="sp" onClick={() => setShow(!show)}>
-                {show ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {errs.password && <p className="err" id="sp-err">{errs.password}</p>}
-            <p className="mut small" id="sp-hint">At least {MIN_PASSWORD} characters.</p>
-          </div>
-          {formErr && <p className="err" id="sf-err" role="alert">{formErr}</p>}
-          <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={busy || !ready}>
-            {busy ? 'Creating account…' : 'Create account'}
-          </button>
-        </form>
-        <div className="card">
-          <h2>Already have an account?</h2>
-          <p><Link className="btn o" to="/login" state={state}>Sign in</Link></p>
-          <p className="mut">Staff accounts are not made here: an admin sets them up.</p>
-          <p className="mut">You don&apos;t need an account to report a complaint or follow it: use your ticket number on the Feedback page.</p>
+    <AuthPage title="Create a resident account" sub="Keep the complaints you report in one place and follow their progress.">
+      <form className="auth-form" noValidate onSubmit={submit} aria-describedby={formErr ? 'sf-err' : undefined}>
+        <div>
+          <label htmlFor="sn">Full name</label>
+          <input id="sn" className="in" autoComplete="name" maxLength={80}
+            aria-invalid={!!errs.name} aria-describedby={errs.name ? 'sn-err' : undefined} {...field('name')} />
+          {errs.name && <p className="err" id="sn-err">{errs.name}</p>}
         </div>
+        <div>
+          <label htmlFor="se">Email</label>
+          <input id="se" className="in" type="email" autoComplete="email" inputMode="email" spellCheck={false}
+            aria-invalid={!!errs.email} aria-describedby={errs.email ? 'se-err' : undefined} {...field('email')} />
+          {errs.email && <p className="err" id="se-err">{errs.email}</p>}
+        </div>
+        <div>
+          <label htmlFor="sp">Password</label>
+          <div className="pw">
+            <input id="sp" className="in" type={show ? 'text' : 'password'} autoComplete="new-password"
+              aria-invalid={!!errs.password} aria-describedby={errs.password ? 'sp-err sp-hint' : 'sp-hint'} {...field('password')} />
+            <button type="button" className="pw-btn" aria-pressed={show} aria-controls="sp" onClick={() => setShow(!show)}>
+              {show ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {errs.password && <p className="err" id="sp-err">{errs.password}</p>}
+          <p className="mut small" id="sp-hint">At least {MIN_PASSWORD} characters.</p>
+        </div>
+        {formErr && <p className="err" id="sf-err" role="alert">{formErr}</p>}
+        <button className="btn" type="submit" disabled={busy || !ready}>
+          {busy ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+      <div className="auth-next">
+        <h2>Already have an account?</h2>
+        <Link className="btn s" to="/login" state={state}>Sign in</Link>
       </div>
-    </section>
+      <div className="auth-foot">
+        <p>You don&apos;t need an account to <Link to="/report">report a complaint</Link> or <Link to="/track">follow it with your ticket number</Link>.</p>
+        <p>Staff accounts are set up by an admin.</p>
+      </div>
+    </AuthPage>
   );
 }

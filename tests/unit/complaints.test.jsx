@@ -76,6 +76,23 @@ describe('Report a complaint', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042');
   });
 
+  it('shows a QR code that opens the status of the new ticket, and lets the resident download it', async () => {
+    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042/ });
+    expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    const dl = screen.getByRole('link', { name: 'Download QR code' });
+    expect(dl).toHaveAttribute('download', 'LRT-2026-0042.png');
+    expect(dl).toHaveAttribute('href', img.getAttribute('src'));
+  });
+
+  it('points the QR code at the tracking page for that ticket', async () => {
+    const { trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
+    expect(trackLink('LRT-2026-0042')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042`);
+  });
+
   it('says so when sending fails', async () => {
     api.submitTicket.mockRejectedValue(new Error('offline'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
