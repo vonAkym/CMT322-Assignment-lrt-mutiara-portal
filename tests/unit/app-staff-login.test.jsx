@@ -12,7 +12,7 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
 });
 vi.mock('../../src/modules/admin/api.js', () => ({
   signIn: vi.fn(), signOut: vi.fn(async () => {}), myProfile: vi.fn(async () => null),
-  signUp: vi.fn(), listTickets: vi.fn(async () => []), updateTicket: vi.fn(),
+  signUp: vi.fn(), resendConfirmation: vi.fn(async () => ({})), listTickets: vi.fn(async () => []), updateTicket: vi.fn(),
   listStaff: vi.fn(async () => []), getTicket: vi.fn(async () => null), ticketPhotoUrl: vi.fn(),
   listTicketEvents: vi.fn(async () => []), listAccounts: vi.fn(async () => []), setAccount: vi.fn(),
 }));
@@ -234,6 +234,57 @@ describe('resident sign-up', () => {
     expect(adminApi.signUp).toHaveBeenCalledWith('mei@example.com', 'longenough', 'Mei Ling');
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('We sent a confirmation link to mei@example.com.');
+  });
+
+  it('makes them wait a minute before the confirmation email can be sent again', async () => {
+    adminApi.signUp.mockResolvedValue({ user: { id: 'n1', identities: [{ id: 'i1' }] }, session: null });
+    const user = await openApp('#/signup');
+    await fill(user);
+    await user.click(createBtn());
+    expect(await screen.findByRole('button', { name: /Send the link again in \d+s/ })).toBeDisabled();
+  });
+
+  it('offers a new link when signing in before confirming the email', async () => {
+    adminApi.signIn.mockRejectedValue(new Error('Email not confirmed'));
+    const user = await openApp('#/login');
+    await user.type(await screen.findByLabelText('Email'), 'mei@example.com');
+    await user.type(screen.getByLabelText('Password'), 'longenough');
+    await user.click(submitBtn());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email has not been confirmed yet.');
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(adminApi.resendConfirmation).toHaveBeenCalledWith('mei@example.com');
+    expect(await screen.findByText(/a new link is on its way/)).toBeInTheDocument();
+  });
+
+  it('does not offer a new link for a wrong password', async () => {
+    adminApi.signIn.mockRejectedValue(new Error('Invalid login credentials'));
+    const user = await openApp('#/login');
+    await user.type(await screen.findByLabelText('Email'), 'mei@example.com');
+    await user.type(screen.getByLabelText('Password'), 'wrong');
+    await user.click(submitBtn());
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: /Send the link again/ })).not.toBeInTheDocument();
+  });
+
+  it('says the email is confirmed after the link worked', async () => {
+    await openApp('#/confirmed', { signedInAs: RESIDENT });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your email is confirmed' })).toBeInTheDocument();
+  });
+
+  it('does not claim anything was confirmed to a visitor who is not signed in', async () => {
+    await openApp('#/confirmed');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to continue' })).toBeInTheDocument();
+  });
+
+  it('offers a new link when the one in the email is too old', async () => {
+    const user = await openApp('#/confirmed?problem=1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link did not work' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your email');
+    expect(adminApi.resendConfirmation).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Email, to get a new link'), 'mei@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(adminApi.resendConfirmation).toHaveBeenCalledWith('mei@example.com');
   });
 
   it('signs the resident in straight away when no confirmation is needed', async () => {

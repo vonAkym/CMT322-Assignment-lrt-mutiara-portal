@@ -92,10 +92,16 @@ Only staff roles can read every ticket they are given, change ticket status and 
 
 Residents create an account at **Sign in, Create a resident account** (`/#/signup`) with their name, email and a password of at least 8 characters. Two settings in the Supabase dashboard decide what happens next:
 
-1. **Authentication, Sign In / Providers, Email, Confirm email.** On (the default): Supabase emails a confirmation link and the page says to open it, then sign in. Off: the resident is signed in straight away.
+1. **Authentication, Sign In / Providers, Email, Confirm email.** On (the default): Supabase emails a confirmation link, and nobody can sign in with that email until the link is opened. The link opens `/#/confirmed`, already signed in. The page offers to send it again after a minute. Off: the resident is signed in straight away.
 2. **Authentication, URL Configuration.** Set **Site URL** to the live site, and add both the live site and `http://localhost:5173/` to **Redirect URLs**, so the confirmation link opens the site instead of Supabase's default page.
 
-Supabase's built-in email service only sends a few emails per hour and is meant for testing. For a demo with many sign-ups, turn **Confirm email** off or set up your own SMTP under **Authentication, Emails**.
+Supabase's built-in email service only sends 2 emails per hour, and only to members of your Supabase team, so residents never get theirs. **Set up your own mail account before turning Confirm email on**, or nobody new can sign up:
+
+1. Make a Gmail account for the project and turn on 2-Step Verification. Then create an app password for it (Google Account, Security, App passwords).
+2. In Supabase, open **Authentication, Emails, SMTP Settings** and turn on **Custom SMTP**. Sender email and username: the Gmail address. Sender name: `MutiaraInfo`. Host: `smtp.gmail.com`. Port: `465`. Password: the app password.
+3. Turn **Confirm email** on and create an account with an email outside your Supabase team to check it.
+
+The app password goes in the Supabase dashboard only. Never put it in this repository. With your own mail account the limit is 30 emails per hour, which you can raise under **Authentication, Rate Limits**.
 
 ## 6. Where each module's code lives
 

@@ -6,6 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { HOME, ROLE_NAMES, kindOf, useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
+import ResendLink from './ResendLink.jsx';
 
 // Supabase's messages, in plain words (the sign-up page uses it too).
 export function explain(err) {
@@ -13,6 +14,8 @@ export function explain(err) {
   if (/invalid login credentials/i.test(m)) return 'Wrong email or password. Please check them and try again.';
   if (/email not confirmed/i.test(m)) return 'This email has not been confirmed yet. Open the link in the confirmation email first.';
   if (/user already registered|already been registered/i.test(m)) return 'An account with this email already exists. Sign in instead.';
+  if (/for security purposes|rate limit/i.test(m)) return 'Too many emails were asked for. Please wait a while and try again.';
+  if (/error sending|not authorized/i.test(m)) return 'We could not send the confirmation email. Check the address, or try again later.';
   if (/failed to fetch|network/i.test(m)) return 'Could not reach the server. Check your connection and try again.';
   return m || 'Could not sign in. Please try again.';
 }
@@ -33,6 +36,7 @@ export default function LoginPage() {
   const [v, setV] = useState({ email: '', password: '' });
   const [errs, setErrs] = useState({});
   const [formErr, setFormErr] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false); // right password, but the email was never confirmed
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +45,7 @@ export default function LoginPage() {
 
   const field = (k) => ({
     value: v[k],
-    onChange: (e) => { setV({ ...v, [k]: e.target.value }); if (errs[k]) setErrs({ ...errs, [k]: '' }); setFormErr(''); },
+    onChange: (e) => { setV({ ...v, [k]: e.target.value }); if (errs[k]) setErrs({ ...errs, [k]: '' }); setFormErr(''); setUnconfirmed(false); },
   });
 
   const submit = async (e) => {
@@ -54,13 +58,14 @@ export default function LoginPage() {
       document.getElementById(next.email ? 'le' : 'lp').focus();
       return;
     }
-    setBusy(true); setFormErr('');
+    setBusy(true); setFormErr(''); setUnconfirmed(false);
     try {
       const profile = await signIn(v.email, v.password);
       navigate(to(kindOf(profile)), { replace: true });
     } catch (err) {
       console.error(err);
       setFormErr(explain(err));
+      setUnconfirmed(/email not confirmed/i.test(err?.message || ''));
       setBusy(false);
     }
   };
@@ -91,6 +96,7 @@ export default function LoginPage() {
             {errs.password && <p className="err" id="lp-err">{errs.password}</p>}
           </div>
           {formErr && <p className="err" id="lf-err" role="alert">{formErr}</p>}
+          {unconfirmed && <ResendLink email={v.email} />}
           <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={busy || !ready}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
