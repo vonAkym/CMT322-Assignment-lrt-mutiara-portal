@@ -1,6 +1,6 @@
 // The whole app with its real routes, header and staff sign-in (Module 4, UC01).
 // The database is faked: sign-in answers come from the mocked admin api, and the session events from the fake client.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fake } from './helpers/fakeSupabase.js';
@@ -382,5 +382,47 @@ describe('header', () => {
   it('shows the logo with the site name in the header and footer', async () => {
     await openApp('#/');
     expect(screen.getAllByRole('link', { name: 'MutiaraInfo, home' })).toHaveLength(2);
+  });
+});
+
+describe('sign-out after 15 minutes without activity', () => {
+  const MIN = 60 * 1000;
+  const KEY = 'mutiarainfo-last-active';
+  // Opens the home page signed in, with a clock the test moves by hand.
+  async function openAt(profile, lastActive) {
+    vi.useFakeTimers();
+    localStorage.clear();
+    if (lastActive) localStorage.setItem(KEY, Date.now() - lastActive);
+    window.location.hash = '#/';
+    adminApi.myProfile.mockResolvedValue(profile);
+    render(<App />);
+    act(() => fake.authListener('INITIAL_SESSION', profile ? { user: { id: 'u1' } } : null));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+  }
+  afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+
+  it.each([['staff', ADMIN], ['residents', RESIDENT]])('signs %s out once 15 minutes pass', async (_, profile) => {
+    await openAt(profile);
+    await act(() => vi.advanceTimersByTimeAsync(14 * MIN));
+    expect(adminApi.signOut).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(2 * MIN));
+    expect(adminApi.signOut).toHaveBeenCalled();
+  });
+  it('keeps a resident signed in while they are active', async () => {
+    await openAt(RESIDENT);
+    for (let i = 0; i < 3; i++) {
+      await act(() => vi.advanceTimersByTimeAsync(10 * MIN));
+      act(() => { window.dispatchEvent(new Event('keydown')); });
+    }
+    expect(adminApi.signOut).not.toHaveBeenCalled();
+  });
+  it('signs a resident out when they come back to a session left open too long', async () => {
+    await openAt(RESIDENT, 20 * MIN);
+    expect(adminApi.signOut).toHaveBeenCalled();
+  });
+  it('does nothing for visitors', async () => {
+    await openAt(null);
+    await act(() => vi.advanceTimersByTimeAsync(20 * MIN));
+    expect(adminApi.signOut).not.toHaveBeenCalled();
   });
 });

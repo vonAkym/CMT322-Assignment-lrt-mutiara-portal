@@ -3,6 +3,7 @@
 // Any page can call useStaff() to read { ready, user, profile, staff, resident } or to call signIn(), signUp() and signOut().
 import { createContext, useContext, useEffect, useState } from 'react';
 import { sb } from './supabase.js';
+import { clearActive, isIdle, markActive } from './idle.js';
 import { myProfile, signIn as apiSignIn, signOut as apiSignOut, signUp as apiSignUp } from '../modules/admin/api.js';
 
 // The roles the database treats as staff (public.is_staff()). Residents and business owners are not staff.
@@ -23,10 +24,6 @@ export const kindOf = (profile) => {
 };
 
 const StaffContext = createContext(null);
-
-// Staff are signed out after 15 minutes without a click, key press or scroll.
-const IDLE_MS = 15 * 60 * 1000;
-const LAST_ACTIVE = 'mutiarainfo-last-active';
 
 export function StaffProvider({ children }) {
   // ready is false until the saved session has been checked, so protected pages do not bounce to the login page on refresh.
@@ -56,7 +53,7 @@ export function StaffProvider({ children }) {
 
   // Signs in a staff member or a resident. Any other account is signed out again straight away.
   const signIn = async (email, password) => {
-    localStorage.setItem(LAST_ACTIVE, Date.now());
+    markActive();
     const { user } = await apiSignIn(email.trim(), password);
     const profile = await myProfile();
     if (!kindOf(profile)) {
@@ -78,22 +75,23 @@ export function StaffProvider({ children }) {
       throw new Error('User already registered');
     }
     if (!session) return { confirm: true };
+    markActive();
     const profile = await myProfile();
     setState({ ready: true, user, profile });
     return { signedIn: true };
   };
 
   const signOut = async () => {
-    localStorage.removeItem(LAST_ACTIVE);
+    clearActive();
     await apiSignOut();
   };
 
-  // Checks every 30 seconds. The time is kept in localStorage, so all open tabs share it.
+  // Signs staff and residents out after 15 minutes without a click, key press or scroll (see idle.js).
+  // Checks every 30 seconds.
   useEffect(() => {
-    if (!staff) return undefined;
-    const isIdle = () => Date.now() - Number(localStorage.getItem(LAST_ACTIVE) || Date.now()) >= IDLE_MS;
+    if (!kind) return undefined;
     const check = () => { if (isIdle()) signOut().catch(console.error); };
-    const active = () => { if (isIdle()) check(); else localStorage.setItem(LAST_ACTIVE, Date.now()); };
+    const active = () => { if (isIdle()) check(); else markActive(); };
     active();
     const timer = setInterval(check, 30 * 1000);
     const events = ['pointerdown', 'keydown', 'scroll'];
@@ -102,7 +100,7 @@ export function StaffProvider({ children }) {
       clearInterval(timer);
       events.forEach((name) => window.removeEventListener(name, active));
     };
-  }, [staff]);
+  }, [kind]);
 
   return (
     <StaffContext.Provider value={{ ...state, kind, staff, resident, signIn, signUp, signOut }}>

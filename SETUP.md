@@ -37,8 +37,9 @@ Free projects pause after about 7 days with no activity. Open the project or the
 6. New query again. Paste `supabase/migrations/20261113010000_advisory_location.sql` (Module 1 map pin for each advisory) and click **Run**.
 7. New query again. Paste `supabase/migrations/20261114000000_staff_own_tickets.sql` (Module 4: staff see only the tickets given to them) and click **Run**.
 8. New query again. Paste `supabase/migrations/20261226000000_ticket_due_dates.sql` (Module 4: due dates on tickets) and click **Run**.
-9. New query again. Paste `supabase/seed.sql` and click **Run**.
-10. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
+9. New query again. Paste `supabase/migrations/20261226010000_names_by_admin_only.sql` (Module 4: only admins change account names) and click **Run**.
+10. New query again. Paste `supabase/seed.sql` and click **Run**.
+11. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
 11. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
 12. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
 
