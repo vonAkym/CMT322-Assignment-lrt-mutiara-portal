@@ -72,6 +72,12 @@ Opening `index.html` by double-click or with Live Server will not work: the Reac
 
 Pushing to `main` starts the workflow in `.github/workflows/deploy.yml`, which runs `npm run build` and publishes the `dist/` folder to GitHub Pages. One-time setup: on GitHub, open **Settings, Pages** and set **Source** to **GitHub Actions**. Progress shows under the repository's **Actions** tab. To check a build yourself, run `npm run build`, then `npm run preview`.
 
+### Previewing the deployment branch
+
+The `deployment` branch is published at <https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/preview/>. Pushing or merging to `deployment` updates it after a few minutes, and the live site keeps showing `main`. If the preview address gives a 404, its build failed: look at the "Build the preview" step under **Actions**.
+
+The preview uses the same database and the same sign-in as the live site, so complaints sent and changes made there are real. For sign-up confirmation emails to lead back to the preview, its address must also be in Supabase under **Authentication, URL Configuration, Redirect URLs**.
+
 ## 5. Create your staff account
 
 1. In the Supabase dashboard, open **Authentication, Users, Add user, Create new user**. Enter the email and a password, and tick "Auto Confirm User". (Residents make their own accounts on the site's **Create a resident account** page, but those always start as residents, so staff accounts are made here or promoted by an admin.)

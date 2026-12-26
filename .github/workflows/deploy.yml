@@ -1,4 +1,6 @@
 # Builds the React site and publishes it to GitHub Pages every time main changes.
+# The deployment branch is published with it, in the preview/ folder of the same site.
+# When deployment changes, preview.yml starts this workflow again on main.
 # One-time setup: repository Settings, Pages, Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
@@ -27,6 +29,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+      # A preview that fails to build is left out, so it can never hold back the live site.
+      - uses: actions/checkout@v4
+        id: preview_code
+        continue-on-error: true
+        with:
+          ref: deployment
+          path: preview-src
+      - name: Build the preview
+        if: steps.preview_code.outcome == 'success'
+        continue-on-error: true
+        working-directory: preview-src
+        run: |
+          npm ci
+          npm run build
+          cp -r dist ../dist/preview
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

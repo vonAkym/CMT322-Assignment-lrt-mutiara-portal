@@ -1,0 +1,18 @@
+# Updates the preview site every time the deployment branch changes.
+# GitHub Pages only accepts publishing from main, so this starts deploy.yml there, which builds both sites.
+name: Update preview
+
+on:
+  push:
+    branches: [deployment]
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
