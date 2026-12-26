@@ -102,3 +102,24 @@ test('the Report form sends the chosen area with the complaint', async ({ page, 
   expect(sent.p_zone_id).toBeGreaterThan(0);
   void errors;
 });
+
+test('an admin sets a due date in the past and the ticket joins the overdue list', async ({ page, errors }) => {
+  const saved = await signInAs(page, 'admin', 'Aisyah');
+  const tile = page.getByRole('button', { name: /^Overdue/ });
+  await expect(tile).toContainText('0');
+  await page.getByRole('link', { name: 'LRT-2026-0002' }).click();
+  await page.getByLabel('Due date').fill('2026-11-10');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  expect(saved[1].due_on).toBe('2026-11-10');
+  await page.getByRole('link', { name: '← All tickets' }).click();
+  await expect(tile).toContainText('1');
+  await tile.click();
+  await expect(page.getByRole('link', { name: 'LRT-2026-0002' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'LRT-2026-0001' })).toHaveCount(0);
+  // Resolving it takes it off the list.
+  await page.getByLabel('Status for LRT-2026-0002').selectOption('Resolved');
+  await expect(page.getByText('No tickets match these filters.')).toBeVisible();
+  await expect(tile).toContainText('0');
+  void errors;
+});

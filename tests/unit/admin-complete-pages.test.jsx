@@ -229,3 +229,43 @@ describe('Manage staff roles (UC12)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('the database needs the latest update');
   });
 });
+
+describe('due dates', () => {
+  const open = () => renderPage(<TicketPage />, { path: '/admin/tickets/:no', at: '/admin/tickets/LRT-2026-0002', others: ['/admin'] });
+  const LATE = { ...TICKETS[1], due_on: '2020-01-31' };
+
+  it('the Overdue tile counts late tickets and lists only those', async () => {
+    api.listTickets.mockResolvedValue([TICKETS[0], LATE, { ...TICKETS[2], due_on: '2999-01-01' }]);
+    const { user } = dashboard();
+    await screen.findByRole('link', { name: 'LRT-2026-0002' });
+    const tile = screen.getByRole('button', { name: /^Overdue/ });
+    expect(tile).toHaveTextContent('1');
+    await user.click(tile);
+    expect(screen.getByTestId('where')).toHaveTextContent('overdue=1');
+    expect(rows()).toHaveLength(1);
+    expect(within(rows()[0]).getByText('31 Jan 2020')).toBeInTheDocument();
+    expect(within(rows()[0]).getByText(/days overdue$/)).toBeInTheDocument();
+  });
+
+  it('an admin sets a due date, and clears it', async () => {
+    api.getTicket.mockResolvedValueOnce(TICKETS[1]).mockResolvedValue(LATE);
+    api.updateTicket.mockResolvedValue({});
+    const { user } = open();
+    const field = await screen.findByLabelText('Due date');
+    await user.type(field, '2020-01-31');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateTicket).toHaveBeenLastCalledWith(2, { due_on: '2020-01-31' });
+    expect(await screen.findByText(/days overdue$/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Due date'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateTicket).toHaveBeenLastCalledWith(2, { due_on: null });
+  });
+
+  it('the Construction Team sees the date but cannot change it', async () => {
+    me.profile = { full_name: 'Ravi', role: 'construction' };
+    api.getTicket.mockResolvedValue(LATE);
+    open();
+    expect(await screen.findByLabelText('Due date')).toBeDisabled();
+    expect(screen.getByText('31 Jan 2020')).toBeInTheDocument();
+  });
+});

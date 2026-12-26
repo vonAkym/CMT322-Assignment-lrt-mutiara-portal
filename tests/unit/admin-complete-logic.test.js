@@ -92,7 +92,7 @@ describe('summary report file (UC11)', () => {
   });
   it('holds the filters, the figures and one row per ticket', () => {
     const csv = summaryReport({
-      tickets: [t({ zone_id: 1, assigned_to: 'Ravi', description: 'Loud, at night' }), t({ id: 2, ticket_no: 'LRT-2026-0002', category: 'Dust', escalated_at: '2026-11-02T00:00:00Z' })],
+      tickets: [t({ zone_id: 1, assigned_to: 'Ravi', due_on: '2020-01-31', description: 'Loud, at night' }), t({ id: 2, ticket_no: 'LRT-2026-0002', category: 'Dust', escalated_at: '2026-11-02T00:00:00Z' })],
       events: [{ ticket_id: 1, kind: 'reply', status: 'Submitted', created_at: '2026-11-01T03:00:00Z' }],
       zoneName: (id) => (id === 1 ? 'George Town' : 'No area given'),
       filters: { status: 'Submitted', q: '' },
@@ -105,9 +105,10 @@ describe('summary report file (UC11)', () => {
     expect(csv).toContain('Average first response,3 h');
     expect(csv).toContain('Waiting for a first response,1');
     expect(csv).toContain('Escalated to the government,1');
+    expect(csv).toContain('Overdue,1');
     expect(csv).toContain('George Town,1');
-    expect(lines).toContain('Ticket,Submitted,Category,Area,Location,Priority,Status,Assigned to,Escalated,First response,Description');
-    expect(lines.find((l) => l.startsWith('LRT-2026-0001'))).toMatch(/,Noise,George Town,,Medium,Submitted,Ravi,No,3 h,"Loud, at night"$/);
-    expect(lines.find((l) => l.startsWith('LRT-2026-0002'))).toMatch(/,Dust,No area given,.*,Unassigned,Yes,–,/);
+    expect(lines).toContain('Ticket,Submitted,Category,Area,Location,Priority,Status,Assigned to,Due date,Overdue,Escalated,First response,Description');
+    expect(lines.find((l) => l.startsWith('LRT-2026-0001'))).toMatch(/,Noise,George Town,,Medium,Submitted,Ravi,31 Jan 2020,Yes,No,3 h,"Loud, at night"$/);
+    expect(lines.find((l) => l.startsWith('LRT-2026-0002'))).toMatch(/,Dust,No area given,.*,Unassigned,,No,Yes,–,/);
   });
 });

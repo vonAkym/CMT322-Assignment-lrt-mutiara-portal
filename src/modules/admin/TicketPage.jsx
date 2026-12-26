@@ -1,5 +1,5 @@
 // Ticket page (UC04): everything about one ticket (description, location, photo, reporter, status history),
-// and the staff controls for it: priority (UC05), assignee (UC06), status (UC07), a reply the resident
+// and the staff controls for it: priority (UC05), assignee (UC06), due date, status (UC07), a reply the resident
 // reads when tracking the ticket (UC08), and escalation to the government (UC09).
 // What a person may change depends on their role (ticketRights in tickets.js; the database checks the same rule).
 // Address: #/admin/tickets/LRT-2026-0001
@@ -8,8 +8,9 @@ import { Link, useLocation, useParams } from 'react-router';
 import { useZones } from '../../shared/ZoneSelect.jsx';
 import { useStaff } from '../../shared/staff.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
+import { day } from '../../shared/util.js';
 import { escalateTicket, getTicket, listStaff, replyToTicket, ticketPhotoUrl, updateTicket } from './api.js';
-import { NOTE_MAX, PRIORITIES, STATUSES, actionError, assigneeOptions, checkNote, historyItem, reporter, submittedAt, ticketRights } from './tickets.js';
+import { NOTE_MAX, PRIORITIES, STATUSES, actionError, assigneeOptions, checkNote, dueText, historyItem, isOverdue, reporter, submittedAt, ticketRights } from './tickets.js';
 
 const Para = ({ text }) => text.split('\n').map((line, i) => <span key={i}>{i > 0 && <br />}{line}</span>);
 const STATUS_PILL = { 'In progress': 'on', Resolved: 'dn' };
@@ -68,7 +69,7 @@ export default function TicketPage() {
   const [t, setT] = useState(undefined); // undefined while loading, null when not found
   const [loadErr, setLoadErr] = useState(false);
   const [staff, setStaff] = useState([]);
-  const [v, setV] = useState({ priority: '', status: '', assigned_to: '' });
+  const [v, setV] = useState({ priority: '', status: '', assigned_to: '', due_on: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
   const [notice, setNotice] = useState(''); // after a reply or an escalation
@@ -78,7 +79,7 @@ export default function TicketPage() {
     try {
       const found = await getTicket(no);
       setT(found);
-      if (found) setV({ priority: found.priority, status: found.status, assigned_to: found.assigned_to || '' });
+      if (found) setV({ priority: found.priority, status: found.status, assigned_to: found.assigned_to || '', due_on: found.due_on || '' });
     } catch (e) {
       console.error(e); setLoadErr(true); setT(null);
     }
@@ -100,7 +101,8 @@ export default function TicketPage() {
     );
   }
 
-  const changed = v.priority !== t.priority || v.status !== t.status || (v.assigned_to || null) !== (t.assigned_to || null);
+  const changed = v.priority !== t.priority || v.status !== t.status || (v.assigned_to || null) !== (t.assigned_to || null)
+    || (v.due_on || null) !== (t.due_on || null);
   const set = (k) => (e) => { setV({ ...v, [k]: e.target.value }); setMsg(null); };
 
   const save = async (e) => {
@@ -110,6 +112,7 @@ export default function TicketPage() {
     if (v.priority !== t.priority) changes.priority = v.priority;
     if (v.status !== t.status) changes.status = v.status;
     if ((v.assigned_to || null) !== (t.assigned_to || null)) changes.assigned_to = v.assigned_to || null;
+    if ((v.due_on || null) !== (t.due_on || null)) changes.due_on = v.due_on || null;
     setSaving(true); setMsg(null);
     try {
       await updateTicket(t.id, changes);
@@ -159,6 +162,7 @@ export default function TicketPage() {
         <p>
           {t.escalated_at && <><span className="pill esc">Escalated</span> </>}
           {t.priority === 'High' && <><span className="pill hot">High priority</span> </>}
+          {isOverdue(t) && <><span className="pill late">{dueText(t)}</span> </>}
           <span className={`pill ${STATUS_PILL[t.status] || ''}`}>{t.status}</span> <span className="pill">{t.category}</span>
         </p>
         <h1>{t.ticket_no}</h1>
@@ -200,6 +204,7 @@ export default function TicketPage() {
               <dt>Reported by</dt><dd>{reporter(t)}</dd>
               <dt>Submitted</dt><dd>{submittedAt(t.created_at)}</dd>
               <dt>Assigned to</dt><dd>{t.assigned_to || 'Unassigned'}</dd>
+              <dt>Due</dt><dd>{t.due_on ? day(t.due_on) : 'Not set'}{dueText(t) && !isOverdue(t) && <span className="mut"> · {dueText(t)}</span>}</dd>
             </dl>
             <div style={{ marginTop: 14 }}>
               {STATUSES.map((s, k) => <div className={`step${k <= step ? ' d' : ''}`} key={s}><i /><span style={k === step ? { fontWeight: 600 } : undefined}>{s}</span></div>)}
@@ -207,7 +212,7 @@ export default function TicketPage() {
           </div>
           <form className="card stack" onSubmit={save}>
             <h2>Manage this ticket</h2>
-            {!r.manage && <p className="mut small">{r.handle ? 'You can change the status. Priority and assignment are set by an admin.' : 'This ticket is not assigned to you, so it is read-only for you.'}</p>}
+            {!r.manage && <p className="mut small">{r.handle ? 'You can change the status. Priority, assignment and the due date are set by an admin.' : 'This ticket is not assigned to you, so it is read-only for you.'}</p>}
             <div><label htmlFor="mp">Priority</label>
               <select id="mp" className="in" value={v.priority} disabled={!r.manage} onChange={set('priority')}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></div>
             <div><label htmlFor="ma">Assigned to</label>
@@ -215,6 +220,9 @@ export default function TicketPage() {
                 <option value="">Unassigned</option>
                 {assigneeOptions(staff, t.assigned_to).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select></div>
+            <div><label htmlFor="md">Due date</label>
+              <input id="md" className="in" type="date" value={v.due_on} disabled={!r.manage} aria-describedby="md-help" onChange={set('due_on')} />
+              <p className="mut fhelp" id="md-help">Only staff see this date. Clear it to remove it.</p></div>
             <div><label htmlFor="mst">Status</label>
               <select id="mst" className="in" value={v.status} disabled={!r.handle} onChange={set('status')}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
             <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={!changed || saving}>{saving ? 'Saving…' : 'Save changes'}</button>

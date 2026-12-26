@@ -29,7 +29,7 @@ export async function getTicket(ticketNo) {
   return { ...t, history };
 }
 
-// UC05 to UC07: saves the changed fields (priority, assigned_to, status) and returns the saved ticket.
+// UC05 to UC07: saves the changed fields (priority, assigned_to, due_on, status) and returns the saved ticket.
 // A status change is added to the history by the database itself (trigger tickets_log).
 export const updateTicket = async (id, changes) =>
   ok(await sb.from('tickets').update(changes).eq('id', id).select(TICKET).single());
