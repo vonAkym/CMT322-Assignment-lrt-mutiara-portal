@@ -222,7 +222,7 @@ export default function TicketPage() {
               </select></div>
             <div><label htmlFor="md">Due date</label>
               <input id="md" className="in" type="date" value={v.due_on} disabled={!r.manage} aria-describedby="md-help" onChange={set('due_on')} />
-              <p className="mut fhelp" id="md-help">Only staff see this date. Clear it to remove it.</p></div>
+              <p className="mut fhelp" id="md-help">Residents are not shown this date. Clear it to remove it.</p></div>
             <div><label htmlFor="mst">Status</label>
               <select id="mst" className="in" value={v.status} disabled={!r.handle} onChange={set('status')}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
             <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={!changed || saving}>{saving ? 'Saving…' : 'Save changes'}</button>

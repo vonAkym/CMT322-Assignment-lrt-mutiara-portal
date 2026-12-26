@@ -12,18 +12,24 @@ import landing from './landing-alternatives/routes.jsx';
 
 const PAGES = [...advisories, ...map, ...complaints, ...admin];
 
-// Staff pages send everyone else to the sign-in page, which brings them back here afterwards.
-// Nothing shows while the saved session is still being checked, so a refresh does not bounce staff away.
-// Someone who signs out while on a staff page (here or in another tab) goes home instead of to the sign-in page.
-function StaffOnly({ children }) {
-  const { ready, staff } = useStaff();
+// Staff pages (staff: true in routes.jsx) and resident pages (resident: true) send everyone else to the sign-in page,
+// which brings them back here afterwards if they sign in with the right kind of account.
+// Nothing shows while the saved session is still being checked, so a refresh does not bounce anyone away.
+// Someone who signs out while on such a page (here or in another tab) goes home instead of to the sign-in page.
+function SignedInOnly({ need, children }) {
+  const { ready, kind } = useStaff();
   const { pathname } = useLocation();
-  const wasStaff = useRef(false);
-  if (staff) wasStaff.current = true;
+  const wasIn = useRef(false);
+  if (kind === need) wasIn.current = true;
   if (!ready) return <p className="mut" role="status" style={{ padding: '40px 0' }}>Checking your sign-in…</p>;
-  if (staff) return children;
-  return wasStaff.current ? <Navigate to="/" replace /> : <Navigate to="/login" replace state={{ from: pathname }} />;
+  if (kind === need) return children;
+  return wasIn.current ? <Navigate to="/" replace /> : <Navigate to="/login" replace state={{ from: pathname, need }} />;
 }
+
+const guard = (p) => {
+  const need = p.staff ? 'staff' : p.resident ? 'resident' : null;
+  return need ? <SignedInOnly need={need}>{p.element}</SignedInOnly> : p.element;
+};
 
 export default function App() {
   return (
@@ -32,7 +38,7 @@ export default function App() {
       <StaffProvider>
         <Routes>
           <Route element={<Layout />}>
-            {PAGES.map((p) => <Route key={p.path} path={p.path} element={p.staff ? <StaffOnly>{p.element}</StaffOnly> : p.element} />)}
+            {PAGES.map((p) => <Route key={p.path} path={p.path} element={guard(p)} />)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           {/* Landing page alternatives have their own navbar and footer (src/landing-alternatives). */}

@@ -1,26 +1,34 @@
-// UC01 Login: staff sign in with their email and password before viewing or managing tickets.
-// After signing in they go back to the staff page they asked for, or to the dashboard.
+// UC01 Login: one sign-in page for staff and residents, with their email and password.
+// Afterwards they go back to the page they asked for, if it is one for their kind of account,
+// or else to their own start page: the dashboard for staff, the home page for residents (HOME in shared/staff.jsx).
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
-import { ROLE_NAMES, useStaff } from '../../shared/staff.jsx';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { HOME, ROLE_NAMES, kindOf, useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 
-// Supabase's messages, in plain words.
-function explain(err) {
+// Supabase's messages, in plain words (the sign-up page uses it too).
+export function explain(err) {
   const m = err?.message || '';
   if (/invalid login credentials/i.test(m)) return 'Wrong email or password. Please check them and try again.';
   if (/email not confirmed/i.test(m)) return 'This email has not been confirmed yet. Open the link in the confirmation email first.';
+  if (/user already registered|already been registered/i.test(m)) return 'An account with this email already exists. Sign in instead.';
   if (/failed to fetch|network/i.test(m)) return 'Could not reach the server. Check your connection and try again.';
   return m || 'Could not sign in. Please try again.';
 }
 
+// What each kind of page is called, for the note shown when someone signed in as the other kind tries to open one.
+const NEED = { staff: 'staff', resident: 'residents' };
+
 export default function LoginPage() {
-  usePageTitle('Staff sign in');
-  const { ready, staff, signIn } = useStaff();
+  usePageTitle('Sign in');
+  const { ready, kind, signIn } = useStaff();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const to = state?.from || '/admin';
+  // The page asked for, only for the kind of account it is for. Anyone else starts at their own start page.
+  const to = (k) => (state?.from && state.need === k ? state.from : HOME[k]);
+  // Signed in, but as the wrong kind of account for the page asked for (e.g. a resident opening /admin).
+  const wrongKind = ready && kind && state?.need && state.need !== kind;
 
   const [v, setV] = useState({ email: '', password: '' });
   const [errs, setErrs] = useState({});
@@ -28,8 +36,8 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Already signed in as staff: nothing to do here.
-  if (ready && staff && !busy) return <Navigate to={to} replace />;
+  // Already signed in: nothing to do here, unless they need a different kind of account for the page they asked for.
+  if (ready && kind && !busy && !wrongKind) return <Navigate to={to(kind)} replace />;
 
   const field = (k) => ({
     value: v[k],
@@ -39,7 +47,7 @@ export default function LoginPage() {
   const submit = async (e) => {
     e.preventDefault();
     const next = {};
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) next.email = 'Enter your staff email, for example name@example.com.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) next.email = 'Enter your email, for example name@example.com.';
     if (!v.password) next.password = 'Enter your password.';
     setErrs(next);
     if (Object.keys(next).length) {
@@ -48,8 +56,8 @@ export default function LoginPage() {
     }
     setBusy(true); setFormErr('');
     try {
-      await signIn(v.email, v.password);
-      navigate(to, { replace: true });
+      const profile = await signIn(v.email, v.password);
+      navigate(to(kindOf(profile)), { replace: true });
     } catch (err) {
       console.error(err);
       setFormErr(explain(err));
@@ -59,7 +67,10 @@ export default function LoginPage() {
 
   return (
     <section>
-      <PageHero kicker="Staff" title="Staff sign in" sub="For the construction team, government officers and admins. Residents do not need an account." />
+      <PageHero kicker="Account" title="Sign in" sub="Residents sign in to follow their complaints. Staff sign in to manage tickets and advisories." />
+      {wrongKind && (
+        <p className="note" role="status">That page is for {NEED[state.need]} only. You are signed in with a {kind} account: sign in with a {state.need} account to open it.</p>
+      )}
       <div className="row r3">
         <form className="card stack" noValidate onSubmit={submit} aria-describedby={formErr ? 'lf-err' : undefined}>
           <div>
@@ -85,10 +96,13 @@ export default function LoginPage() {
           </button>
         </form>
         <div className="card">
-          <h2>Who can sign in</h2>
+          <h2>New here?</h2>
+          <p>Residents can create a free account to keep their complaints in one place.</p>
+          <p><Link className="btn o" to="/signup" state={state}>Create a resident account</Link></p>
+          <h2>Staff</h2>
           <p>Staff accounts are created by an admin and have one of these roles:</p>
           <ul className="roles">{Object.values(ROLE_NAMES).map((r) => <li key={r}>{r}</li>)}</ul>
-          <p className="mut">Want to follow a complaint you reported? You don&apos;t need to sign in: use your ticket number on the Feedback page.</p>
+          <p className="mut">You don&apos;t need an account to report a complaint or follow it: use your ticket number on the Feedback page.</p>
         </div>
       </div>
     </section>

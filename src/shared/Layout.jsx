@@ -5,8 +5,8 @@ import UrgentBanner from '../modules/advisories/UrgentBanner.jsx';
 import { useStaff } from './staff.jsx';
 import Logo from './Logo.jsx';
 
-// The public pages. Signed-in staff get the staff pages instead (they can sign out to see the site as the public does;
-// the footer and links inside pages still reach the public pages).
+// The public pages, also shown to signed-in residents. Signed-in staff get the staff pages instead (they can sign out
+// to see the site as the public does; the footer and links inside pages still reach the public pages).
 const MENU = [['/advisories', 'Advisories'], ['/schedule', 'Schedule'], ['/map', 'Map'], ['/report', 'Report'], ['/track', 'Feedback']];
 // [address, label, admins only]. The dashboard link is only marked when on /admin itself, not on Manage staff (/admin/staff).
 // Its label is the signed-in person's role (see DASHBOARD).
@@ -14,12 +14,15 @@ const STAFF_MENU = [['/admin', ''], ['/map/edit', 'Edit map'], ['/manage', 'Mana
 // The dashboard link says who is signed in: Admin, Construction or Government.
 const DASHBOARD = { admin: 'Admin', construction: 'Construction', government: 'Government' };
 
+// Signed-in residents: the public pages for now (their own pages, such as My complaints, are added here).
+const RESIDENT_MENU = MENU;
+
 const Brand = () => <Link className="brand" to="/" aria-label="MutiaraInfo, home"><Logo /></Link>;
 
 export default function Layout() {
-  const { staff, profile, signOut } = useStaff();
+  const { kind, staff, resident, profile, signOut } = useStaff();
   const isAdmin = !!profile && profile.role === 'admin';
-  const menu = staff ? STAFF_MENU.filter(([, , adminOnly]) => !adminOnly || isAdmin) : MENU;
+  const menu = staff ? STAFF_MENU.filter(([, , adminOnly]) => !adminOnly || isAdmin) : resident ? RESIDENT_MENU : MENU;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false); // the menu on small screens
@@ -36,7 +39,7 @@ export default function Layout() {
 
   // Sign in opens the sign-in page; Sign out ends the session and goes home.
   const toggleSignIn = async () => {
-    if (!staff) { navigate('/login'); return; }
+    if (!kind) { navigate('/login'); return; }
     try { await signOut(); } catch (e) { console.error(e); }
     navigate('/');
   };
@@ -50,7 +53,7 @@ export default function Layout() {
             <NavLink key={to} to={to} end={to === '/admin'}>{to === '/admin' ? DASHBOARD[profile?.role] || 'Dashboard' : label}</NavLink>
           ))}
         </nav>
-        <button type="button" className="btn o sp" onClick={toggleSignIn}>{staff ? 'Sign out' : 'Sign in'}</button>
+        <button type="button" className="btn o sp" onClick={toggleSignIn}>{kind ? 'Sign out' : 'Sign in'}</button>
         <button type="button" className="mbtn" aria-expanded={open} aria-controls="site-menu" aria-label="Menu" onClick={() => setOpen(!open)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}

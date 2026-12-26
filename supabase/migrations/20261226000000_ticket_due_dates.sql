@@ -1,6 +1,7 @@
 -- Module 4: a due date on each ticket, so staff can see which work is late.
 --   * Admins set, change or clear it. The Construction Team and Government Officers see it on their own tickets.
---   * It is for staff only: track_ticket does not return it, so residents never see it.
+--   * Residents are not shown it: track_ticket does not return it. A signed-in resident who sent the ticket can still
+--     read it through the API (policy tickets_read covers the whole row), so it is not a secret.
 -- "Overdue" is not stored. The website works it out: the due date has passed and the ticket is not Resolved
 -- (isOverdue in src/modules/admin/tickets.js).
 -- Run once after 20261114000000_staff_own_tickets.sql (SQL Editor, or: npx supabase db push).

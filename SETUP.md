@@ -74,7 +74,7 @@ Pushing to `main` starts the workflow in `.github/workflows/deploy.yml`, which r
 
 ## 5. Create your staff account
 
-1. In the Supabase dashboard, open **Authentication, Users, Add user, Create new user**. Enter the email and a password, and tick "Auto Confirm User". The site has no public sign-up page: staff accounts are only made here.
+1. In the Supabase dashboard, open **Authentication, Users, Add user, Create new user**. Enter the email and a password, and tick "Auto Confirm User". (Residents make their own accounts on the site's **Create a resident account** page, but those always start as residents, so staff accounts are made here or promoted by an admin.)
 2. In **SQL Editor** run, with your email:
 
 ```sql
@@ -86,7 +86,16 @@ Use `'construction'` or `'government'` instead of `'admin'` for the other staff 
 
 3. On the site, click **Sign in** and use that email and password. You land on the admin dashboard, and the header shows **Manage advisories** and **Admin**. You stay signed in on that browser until you click **Sign out**.
 
-Only staff roles can sign in, read tickets, change ticket status and post updates. An account with the default role (`resident`) is refused at sign-in, and the Row Level Security rules in the schema give it nothing back either way.
+Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on the home page, and the Row Level Security rules only let them read the tickets they reported themselves. Any other role (such as `business`) is refused at sign-in.
+
+### Resident accounts
+
+Residents create an account at **Sign in, Create a resident account** (`/#/signup`) with their name, email and a password of at least 8 characters. Two settings in the Supabase dashboard decide what happens next:
+
+1. **Authentication, Sign In / Providers, Email, Confirm email.** On (the default): Supabase emails a confirmation link and the page says to open it, then sign in. Off: the resident is signed in straight away.
+2. **Authentication, URL Configuration.** Set **Site URL** to the live site, and add both the live site and `http://localhost:5173/` to **Redirect URLs**, so the confirmation link opens the site instead of Supabase's default page.
+
+Supabase's built-in email service only sends a few emails per hour and is meant for testing. For a demo with many sign-ups, turn **Confirm email** off or set up your own SMTP under **Authentication, Emails**.
 
 ## 6. Where each module's code lives
 
@@ -97,11 +106,11 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
 | 3. Complaints | `complaints/` | Report, Feedback | `submitTicket()`, `trackTicket()` | Done |
-| 4. Admin | `admin/` | Staff sign in, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
+| 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.
 
-To add a page: create the `.jsx` file in your module's folder and add one line to that module's `routes.jsx`. Use `staff: true` for staff-only pages: visitors who are not signed in as staff are sent to the sign-in page. In a page, `useStaff()` from `src/shared/staff.jsx` gives `{ staff, profile, signOut }`. Link to other pages with `<Link to="/address">` from `react-router`.
+To add a page: create the `.jsx` file in your module's folder and add one line to that module's `routes.jsx`. Use `staff: true` for staff-only pages and `resident: true` for resident-only pages: anyone not signed in with that kind of account is sent to the sign-in page, and comes back to the page after signing in. In a page, `useStaff()` from `src/shared/staff.jsx` gives `{ staff, resident, profile, signOut }`. Link to other pages with `<Link to="/address">` from `react-router`.
 
 ## 7. Suggested order of work (split among 4 members)
 

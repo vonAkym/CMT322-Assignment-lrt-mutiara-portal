@@ -8,7 +8,7 @@ const PAGES = [
   ['/map', 'Construction and disruption map'],
   ['/report', 'Report a complaint'],
   ['/track', 'Feedback and ticket tracking'],
-  ['/login', 'Staff sign in'],
+  ['/login', 'Sign in'],
   ['/landing', 'Landing page alternatives'],
   ['/landing/a', null],
   ['/landing/b', null],

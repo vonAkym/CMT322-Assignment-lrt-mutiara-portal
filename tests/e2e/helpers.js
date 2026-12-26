@@ -150,5 +150,5 @@ export async function signInAsStaff(page) {
   await form.getByLabel('Email').fill('staff@example.com');
   await form.getByLabel('Password').fill('correct-password');
   await form.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('h1')).not.toHaveText('Staff sign in');
+  await expect(page.locator('h1')).not.toHaveText('Sign in');
 }
