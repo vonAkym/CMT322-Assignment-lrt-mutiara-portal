@@ -122,7 +122,7 @@ To add a page: create the `.jsx` file in your module's folder and add one line t
 
 ```
 git init
-git remote add origin https://github.com/<you>/CMT322-Assignment1-lrt-mutiara-portal.git
+git remote add origin https://github.com/<you>/CMT322-Assignment-lrt-mutiara-portal.git
 git add . && git commit -m "Add Supabase backend"
 git push -u origin main
 ```
