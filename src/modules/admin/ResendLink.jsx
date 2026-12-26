@@ -37,7 +37,7 @@ export default function ResendLink({ email, justSent = false }) {
 
   return (
     <div>
-      <button type="button" className="btn o" onClick={send} disabled={busy || wait > 0}>
+      <button type="button" className="btn s" onClick={send} disabled={busy || wait > 0}>
         {busy ? 'Sending…' : wait > 0 ? `Send the link again in ${wait}s` : 'Send the link again'}
       </button>
       {/* Supabase answers the same for any address, so nobody can use this to test which emails have accounts. */}
