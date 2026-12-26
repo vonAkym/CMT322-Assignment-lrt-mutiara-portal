@@ -12,7 +12,7 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
 });
 vi.mock('../../src/modules/admin/api.js', () => ({
   signIn: vi.fn(), signOut: vi.fn(async () => {}), myProfile: vi.fn(async () => null),
-  signUp: vi.fn(), listTickets: vi.fn(async () => []), updateTicket: vi.fn(),
+  signUp: vi.fn(), resendConfirmation: vi.fn(async () => ({})), listTickets: vi.fn(async () => []), updateTicket: vi.fn(),
   listStaff: vi.fn(async () => []), getTicket: vi.fn(async () => null), ticketPhotoUrl: vi.fn(),
   listTicketEvents: vi.fn(async () => []), listAccounts: vi.fn(async () => []), setAccount: vi.fn(),
 }));
@@ -27,6 +27,7 @@ const adminApi = await import('../../src/modules/admin/api.js');
 const { default: App } = await import('../../src/App.jsx');
 
 const ADMIN = { full_name: 'Aisyah', role: 'admin' };
+const RESIDENT = { full_name: 'Mei Ling', role: 'resident' };
 
 // Opens the app at an address, then plays the saved-session event Supabase sends on start.
 async function openApp(hash, { signedInAs = null } = {}) {
@@ -47,12 +48,12 @@ beforeEach(() => { vi.clearAllMocks(); fake.authListener = null; });
 describe('staff pages are protected', () => {
   it('sends a visitor from /admin to the sign-in page', async () => {
     await openApp('#/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Staff sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(window.location.hash).toBe('#/login');
   });
   it('sends a visitor from /manage to the sign-in page', async () => {
     await openApp('#/manage');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Staff sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
   });
   it('shows a short wait message, not the sign-in page, while the saved session is checked', async () => {
     window.location.hash = '#/admin';
@@ -79,9 +80,10 @@ describe('staff pages are protected', () => {
     const nav = within(header()).getByRole('navigation', { name: 'Main' });
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Government', 'Edit map', 'Manage advisories']);
   });
-  it('does not let a resident account into staff pages', async () => {
-    await openApp('#/admin', { signedInAs: { full_name: 'R', role: 'resident' } });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Staff sign in' })).toBeInTheDocument();
+  it('does not let a resident account into staff pages, and says why', async () => {
+    await openApp('#/admin', { signedInAs: RESIDENT });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('That page is for staff only. You are signed in with a resident account');
   });
   it('sends unknown addresses to the home page', async () => {
     await openApp('#/no-such-page');
@@ -94,7 +96,7 @@ describe('sign-in form (UC01)', () => {
     const user = await openApp('#/login');
     await screen.findByLabelText('Email');
     await user.click(submitBtn());
-    expect(screen.getByText('Enter your staff email, for example name@example.com.')).toBeInTheDocument();
+    expect(screen.getByText('Enter your email, for example name@example.com.')).toBeInTheDocument();
     expect(screen.getByText('Enter your password.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveFocus();
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
@@ -106,7 +108,7 @@ describe('sign-in form (UC01)', () => {
     const form = await screen.findByRole('textbox', { name: 'Email' });
     await user.click(submitBtn());
     await user.type(form, 'a');
-    expect(screen.queryByText(/Enter your staff email/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Enter your email/)).not.toBeInTheDocument();
     expect(screen.getByText('Enter your password.')).toBeInTheDocument();
   });
 
@@ -132,7 +134,7 @@ describe('sign-in form (UC01)', () => {
   it('signs staff in and returns them to the page they asked for', async () => {
     adminApi.signIn.mockResolvedValue({ user: { id: 'u1' }, session: {} });
     const user = await openApp('#/manage');
-    await screen.findByRole('heading', { level: 1, name: 'Staff sign in' });
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' });
     adminApi.myProfile.mockResolvedValue(ADMIN);
     await user.type(screen.getByLabelText('Email'), '  staff@example.com ');
     await user.type(screen.getByLabelText('Password'), 'secret');
@@ -142,15 +144,52 @@ describe('sign-in form (UC01)', () => {
     expect(window.location.hash).toBe('#/manage');
   });
 
-  it('refuses an account without a staff role and signs it out again', async () => {
+  it('signs a resident in and takes them to the home page, with the public menu and Sign out', async () => {
     adminApi.signIn.mockResolvedValue({ user: { id: 'u2' }, session: {} });
     const user = await openApp('#/login');
-    adminApi.myProfile.mockResolvedValue({ full_name: 'R', role: 'resident' });
+    adminApi.myProfile.mockResolvedValue(RESIDENT);
     await user.type(await screen.findByLabelText('Email'), 'resident@example.com');
     await user.type(screen.getByLabelText('Password'), 'secret');
     await user.click(submitBtn());
-    expect(await screen.findByRole('alert')).toHaveTextContent('This account is not a staff account.');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/');
+    expect(adminApi.signOut).not.toHaveBeenCalled();
+    const nav = within(header()).getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Advisories', 'Schedule', 'Map', 'Report', 'Feedback']);
+    expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('does not send a resident to the staff page they were sent from', async () => {
+    adminApi.signIn.mockResolvedValue({ user: { id: 'u2' }, session: {} });
+    const user = await openApp('#/manage');
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' });
+    adminApi.myProfile.mockResolvedValue(RESIDENT);
+    await user.type(screen.getByLabelText('Email'), 'resident@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(submitBtn());
+    await waitFor(() => expect(window.location.hash).toBe('#/'));
+  });
+
+  it('refuses an account with a role the site has no pages for, and signs it out again', async () => {
+    adminApi.signIn.mockResolvedValue({ user: { id: 'u3' }, session: {} });
+    const user = await openApp('#/login');
+    adminApi.myProfile.mockResolvedValue({ full_name: 'B', role: 'business' });
+    await user.type(await screen.findByLabelText('Email'), 'shop@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(submitBtn());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account cannot sign in here.');
     expect(adminApi.signOut).toHaveBeenCalled();
+  });
+
+  it('sends residents who are already signed in to the home page', async () => {
+    await openApp('#/login', { signedInAs: RESIDENT });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
+  });
+
+  it('links to the resident sign-up page', async () => {
+    const user = await openApp('#/login');
+    await user.click(await screen.findByRole('link', { name: 'Create a resident account' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Create a resident account' })).toBeInTheDocument();
   });
 
   it('sends staff who are already signed in straight to the dashboard', async () => {
@@ -159,11 +198,125 @@ describe('sign-in form (UC01)', () => {
   });
 });
 
+describe('resident sign-up', () => {
+  const createBtn = () => screen.getByRole('button', { name: 'Create account' });
+  const fill = async (user, { name = 'Mei Ling', email = 'mei@example.com', password = 'longenough' } = {}) => {
+    if (name) await user.type(await screen.findByLabelText('Full name'), name);
+    if (email) await user.type(screen.getByLabelText('Email'), email);
+    if (password) await user.type(screen.getByLabelText('Password'), password);
+  };
+
+  it('checks every field before sending and puts the cursor on the first problem', async () => {
+    const user = await openApp('#/signup');
+    await screen.findByLabelText('Full name');
+    await user.click(createBtn());
+    expect(screen.getByText('Enter your name (2 to 80 characters).')).toBeInTheDocument();
+    expect(screen.getByText('Enter your email, for example name@example.com.')).toBeInTheDocument();
+    expect(screen.getByText('Use at least 8 characters for your password.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toHaveFocus();
+    expect(adminApi.signUp).not.toHaveBeenCalled();
+  });
+
+  it('refuses a short password', async () => {
+    const user = await openApp('#/signup');
+    await fill(user, { password: 'short' });
+    await user.click(createBtn());
+    expect(screen.getByText('Use at least 8 characters for your password.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+    expect(adminApi.signUp).not.toHaveBeenCalled();
+  });
+
+  it('asks the resident to confirm their email when Supabase sends a confirmation link', async () => {
+    adminApi.signUp.mockResolvedValue({ user: { id: 'n1', identities: [{ id: 'i1' }] }, session: null });
+    const user = await openApp('#/signup');
+    await fill(user, { name: '  Mei Ling ', email: ' mei@example.com ' });
+    await user.click(createBtn());
+    expect(adminApi.signUp).toHaveBeenCalledWith('mei@example.com', 'longenough', 'Mei Ling');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('We sent a confirmation link to mei@example.com.');
+  });
+
+  it('makes them wait a minute before the confirmation email can be sent again', async () => {
+    adminApi.signUp.mockResolvedValue({ user: { id: 'n1', identities: [{ id: 'i1' }] }, session: null });
+    const user = await openApp('#/signup');
+    await fill(user);
+    await user.click(createBtn());
+    expect(await screen.findByRole('button', { name: /Send the link again in \d+s/ })).toBeDisabled();
+  });
+
+  it('offers a new link when signing in before confirming the email', async () => {
+    adminApi.signIn.mockRejectedValue(new Error('Email not confirmed'));
+    const user = await openApp('#/login');
+    await user.type(await screen.findByLabelText('Email'), 'mei@example.com');
+    await user.type(screen.getByLabelText('Password'), 'longenough');
+    await user.click(submitBtn());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email has not been confirmed yet.');
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(adminApi.resendConfirmation).toHaveBeenCalledWith('mei@example.com');
+    expect(await screen.findByText(/a new link is on its way/)).toBeInTheDocument();
+  });
+
+  it('does not offer a new link for a wrong password', async () => {
+    adminApi.signIn.mockRejectedValue(new Error('Invalid login credentials'));
+    const user = await openApp('#/login');
+    await user.type(await screen.findByLabelText('Email'), 'mei@example.com');
+    await user.type(screen.getByLabelText('Password'), 'wrong');
+    await user.click(submitBtn());
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: /Send the link again/ })).not.toBeInTheDocument();
+  });
+
+  it('says the email is confirmed after the link worked', async () => {
+    await openApp('#/confirmed', { signedInAs: RESIDENT });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your email is confirmed' })).toBeInTheDocument();
+  });
+
+  it('does not claim anything was confirmed to a visitor who is not signed in', async () => {
+    await openApp('#/confirmed');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to continue' })).toBeInTheDocument();
+  });
+
+  it('offers a new link when the one in the email is too old', async () => {
+    const user = await openApp('#/confirmed?problem=1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link did not work' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your email');
+    expect(adminApi.resendConfirmation).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Email, to get a new link'), 'mei@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send the link again' }));
+    expect(adminApi.resendConfirmation).toHaveBeenCalledWith('mei@example.com');
+  });
+
+  it('signs the resident in straight away when no confirmation is needed', async () => {
+    adminApi.signUp.mockResolvedValue({ user: { id: 'n1', identities: [{ id: 'i1' }] }, session: {} });
+    const user = await openApp('#/signup');
+    adminApi.myProfile.mockResolvedValue(RESIDENT);
+    await fill(user);
+    await user.click(createBtn());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
+    expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('says so when the email already has an account', async () => {
+    // With email confirmation on, Supabase answers a taken email with a user that has no identities.
+    adminApi.signUp.mockResolvedValue({ user: { id: 'n1', identities: [] }, session: null });
+    const user = await openApp('#/signup');
+    await fill(user);
+    await user.click(createBtn());
+    expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists. Sign in instead.');
+  });
+
+  it('sends people who are already signed in away from the sign-up page', async () => {
+    await openApp('#/signup', { signedInAs: ADMIN });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Operational dashboard' })).toBeInTheDocument();
+  });
+});
+
 describe('header', () => {
   it('Sign in opens the sign-in page', async () => {
     const user = await openApp('#/');
     await user.click(within(header()).getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Staff sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
   });
   it('Sign out ends the session and goes home', async () => {
     const user = await openApp('#/admin', { signedInAs: ADMIN });

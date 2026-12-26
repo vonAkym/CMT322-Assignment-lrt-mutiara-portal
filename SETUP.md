@@ -36,20 +36,22 @@ Free projects pause after about 7 days with no activity. Open the project or the
 5. New query again. Paste `supabase/migrations/20261113000000_admin_complete.sql` (Module 4 roles, ticket areas, staff accounts) and click **Run**.
 6. New query again. Paste `supabase/migrations/20261113010000_advisory_location.sql` (Module 1 map pin for each advisory) and click **Run**.
 7. New query again. Paste `supabase/migrations/20261114000000_staff_own_tickets.sql` (Module 4: staff see only the tickets given to them) and click **Run**.
-8. New query again. Paste `supabase/seed.sql` and click **Run**.
-9. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
-10. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
-11. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
+8. New query again. Paste `supabase/migrations/20261226000000_ticket_due_dates.sql` (Module 4: due dates on tickets) and click **Run**.
+9. New query again. Paste `supabase/seed.sql` and click **Run**.
+10. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
+11. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
+12. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
 
-**Already set up before the advisories migration?** Run only steps 3, 4, 5, 6, 7 and 9.
-**Already set up before the replies migration?** Run only steps 4, 5, 6 and 7.
-**Already set up before the roles migration?** Run only steps 5, 6 and 7. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
-**Already set up before the advisory location migration?** Run only steps 6 and 7. Until it runs, the site still works without map pins
+**Already set up before the advisories migration?** Run only steps 3 to 8 and 10.
+**Already set up before the replies migration?** Run only steps 4 to 8.
+**Already set up before the roles migration?** Run only steps 5 to 8. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
+**Already set up before the advisory location migration?** Run only steps 6, 7 and 8. Until it runs, the site still works without map pins
 (saving a pin says the database needs the update), but each page logs one refused request in the browser console,
 so `npm run test:e2e` fails until it has been run.
-**Already set up before the staff tickets migration?** Run only step 7. Until it runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
+**Already set up before the staff tickets migration?** Run only steps 7 and 8. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
+**Already set up before the due dates migration?** Run only step 8. Until it runs, the site works as before, but saving a due date says the database needs the latest update.
 
-After step 5, each staff role can do only its own part with tickets: **Admin** everything (priority, assignment, escalation, staff roles); **Construction Team** the status of, and replies to, tickets given to the Construction Team or to them by name; **Government Officer** the same for escalated tickets and tickets given to the Government Officers or to them by name. Admins see every ticket; the Construction Team and Government Officers only see the tickets given to them (step 7), and the dashboard figures count only those.
+After step 5, each staff role can do only its own part with tickets: **Admin** everything (priority, assignment, due dates, escalation, staff roles); **Construction Team** the status of, and replies to, tickets given to the Construction Team or to them by name; **Government Officer** the same for escalated tickets and tickets given to the Government Officers or to them by name. Admins see every ticket; the Construction Team and Government Officers only see the tickets given to them (step 7), and the dashboard figures count only those.
 
 ### Staff features without signing in (no longer needed)
 
@@ -72,7 +74,7 @@ Pushing to `main` starts the workflow in `.github/workflows/deploy.yml`, which r
 
 ## 5. Create your staff account
 
-1. In the Supabase dashboard, open **Authentication, Users, Add user, Create new user**. Enter the email and a password, and tick "Auto Confirm User". The site has no public sign-up page: staff accounts are only made here.
+1. In the Supabase dashboard, open **Authentication, Users, Add user, Create new user**. Enter the email and a password, and tick "Auto Confirm User". (Residents make their own accounts on the site's **Create a resident account** page, but those always start as residents, so staff accounts are made here or promoted by an admin.)
 2. In **SQL Editor** run, with your email:
 
 ```sql
@@ -84,7 +86,22 @@ Use `'construction'` or `'government'` instead of `'admin'` for the other staff 
 
 3. On the site, click **Sign in** and use that email and password. You land on the admin dashboard, and the header shows **Manage advisories** and **Admin**. You stay signed in on that browser until you click **Sign out**.
 
-Only staff roles can sign in, read tickets, change ticket status and post updates. An account with the default role (`resident`) is refused at sign-in, and the Row Level Security rules in the schema give it nothing back either way.
+Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on the home page, and the Row Level Security rules only let them read the tickets they reported themselves. Any other role (such as `business`) is refused at sign-in.
+
+### Resident accounts
+
+Residents create an account at **Sign in, Create a resident account** (`/#/signup`) with their name, email and a password of at least 8 characters. Two settings in the Supabase dashboard decide what happens next:
+
+1. **Authentication, Sign In / Providers, Email, Confirm email.** On (the default): Supabase emails a confirmation link, and nobody can sign in with that email until the link is opened. The link opens `/#/confirmed`, already signed in. The page offers to send it again after a minute. Off: the resident is signed in straight away.
+2. **Authentication, URL Configuration.** Set **Site URL** to the live site, and add both the live site and `http://localhost:5173/` to **Redirect URLs**, so the confirmation link opens the site instead of Supabase's default page.
+
+Supabase's built-in email service only sends 2 emails per hour, and only to members of your Supabase team, so residents never get theirs. **Set up your own mail account before turning Confirm email on**, or nobody new can sign up:
+
+1. Make a Gmail account for the project and turn on 2-Step Verification. Then create an app password for it (Google Account, Security, App passwords).
+2. In Supabase, open **Authentication, Emails, SMTP Settings** and turn on **Custom SMTP**. Sender email and username: the Gmail address. Sender name: `MutiaraInfo`. Host: `smtp.gmail.com`. Port: `465`. Password: the app password.
+3. Turn **Confirm email** on and create an account with an email outside your Supabase team to check it.
+
+The app password goes in the Supabase dashboard only. Never put it in this repository. With your own mail account the limit is 30 emails per hour, which you can raise under **Authentication, Rate Limits**.
 
 ## 6. Where each module's code lives
 
@@ -95,11 +112,11 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
 | 3. Complaints | `complaints/` | Report, Feedback | `submitTicket()`, `trackTicket()` | Done |
-| 4. Admin | `admin/` | Staff sign in, Admin dashboard (ticket list, filters, figures, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
+| 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.
 
-To add a page: create the `.jsx` file in your module's folder and add one line to that module's `routes.jsx`. Use `staff: true` for staff-only pages: visitors who are not signed in as staff are sent to the sign-in page. In a page, `useStaff()` from `src/shared/staff.jsx` gives `{ staff, profile, signOut }`. Link to other pages with `<Link to="/address">` from `react-router`.
+To add a page: create the `.jsx` file in your module's folder and add one line to that module's `routes.jsx`. Use `staff: true` for staff-only pages and `resident: true` for resident-only pages: anyone not signed in with that kind of account is sent to the sign-in page, and comes back to the page after signing in. In a page, `useStaff()` from `src/shared/staff.jsx` gives `{ staff, resident, profile, signOut }`. Link to other pages with `<Link to="/address">` from `react-router`.
 
 ## 7. Suggested order of work (split among 4 members)
 
@@ -113,7 +130,7 @@ To add a page: create the `.jsx` file in your module's folder and add one line t
 
 ```
 git init
-git remote add origin https://github.com/<you>/CMT322-Assignment1-lrt-mutiara-portal.git
+git remote add origin https://github.com/<you>/CMT322-Assignment-lrt-mutiara-portal.git
 git add . && git commit -m "Add Supabase backend"
 git push -u origin main
 ```

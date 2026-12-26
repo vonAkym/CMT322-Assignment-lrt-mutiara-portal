@@ -1,7 +1,7 @@
 // Operational dashboard (Module 4): every complaint ticket from the database.
 // UC02 view the list, UC03 search and filter it (including by area and escalated tickets, UC09),
 // UC05 to UC07 set priority, assignee and status straight from the list (as far as the person's role allows),
-// UC10 the figures (counts by status, category and area, average first response), UC11 download or print them.
+// UC10 the figures (counts by status, category and area, average first response, overdue tickets), UC11 download or print them.
 // Selecting a ticket number opens its page (UC04). Admins also reach Manage staff roles (UC12) from here.
 // The filters live in the address (e.g. #/admin?status=Submitted), so the back button and refresh keep them.
 import { useEffect, useState } from 'react';
@@ -10,11 +10,11 @@ import PageHero from '../../shared/PageHero.jsx';
 import { useZones } from '../../shared/ZoneSelect.jsx';
 import { ROLE_NAMES, useStaff } from '../../shared/staff.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
-import { todayISO } from '../../shared/util.js';
+import { day, todayISO } from '../../shared/util.js';
 import { listStaff, listTicketEvents, listTickets, updateTicket } from './api.js';
 import {
-  CATEGORIES, PRIORITIES, STATUSES, FILTER_KEYS, actionError, assigneeOptions, countBy, duration, filterTickets,
-  readFilters, responseStats, submittedAt, summaryReport, ticketRights, visibleTickets,
+  CATEGORIES, PRIORITIES, STATUSES, FILTER_KEYS, actionError, assigneeOptions, countBy, dueText, duration, filterTickets,
+  isOverdue, readFilters, responseStats, submittedAt, summaryReport, ticketRights, visibleTickets,
 } from './tickets.js';
 
 const Select = ({ label, value, onChange, disabled, title, children }) => (
@@ -131,7 +131,7 @@ export default function AdminPage() {
       <div className="stack" style={{ paddingBottom: 28 }}>
         {profile && (
           <p className="mut signed">Signed in as <b>{profile.full_name || 'staff member'}</b> ({ROLE_NAMES[profile.role] || profile.role}).
-            {!admin && <> {ROLE_HELP[profile.role]} Priority, assignment and escalation are set by an admin.</>}</p>
+            {!admin && <> {ROLE_HELP[profile.role]} Priority, assignment, due dates and escalation are set by an admin.</>}</p>
         )}
         <p className="print-only">Printed {submittedAt(new Date())}{filtered ? ` · filters: ${FILTER_KEYS.filter((k) => f[k]).map((k) => `${k} ${f[k]}`).join(', ')}` : ''}</p>
 
@@ -153,6 +153,9 @@ export default function AdminPage() {
           <div className="card"><span className="mut">Waiting for a first response</span><b>{tickets ? resp.waiting : '–'}</b></div>
           <button type="button" className="card stat" aria-pressed={!!f.escalated} onClick={() => setFilter('escalated', f.escalated ? '' : '1')}>
             <span className="mut">Escalated to the government</span><b>{tickets ? all.filter((t) => t.escalated_at).length : '–'}</b>
+          </button>
+          <button type="button" className="card stat" aria-pressed={!!f.overdue} onClick={() => setFilter('overdue', f.overdue ? '' : '1')}>
+            <span className="mut">Overdue</span><b>{tickets ? all.filter((t) => isOverdue(t)).length : '–'}</b>
           </button>
           <div className="card"><span className="mut">Open and high priority</span>
             <b>{tickets ? all.filter((t) => t.priority === 'High' && t.status !== 'Resolved').length : '–'}</b></div>
@@ -204,6 +207,7 @@ export default function AdminPage() {
               </select></div>
           </div>
           <label className="chk"><input type="checkbox" checked={!!f.escalated} onChange={(e) => setFilter('escalated', e.target.checked ? '1' : '')} /> Escalated to the government only</label>
+          <label className="chk"><input type="checkbox" checked={!!f.overdue} onChange={(e) => setFilter('overdue', e.target.checked ? '1' : '')} /> Overdue only, longest overdue first</label>
           {filtered && <button type="button" className="btn s sm" style={{ alignSelf: 'flex-start' }} onClick={() => { setQ(''); setParams({}, { replace: true }); }}>Clear filters</button>}
         </div>
 
@@ -217,7 +221,7 @@ export default function AdminPage() {
           {!!shown.length && (
             <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
               <table className="tickets">
-                <thead><tr><th>Ticket</th><th>Category</th><th>Issue</th><th>Area</th><th>Submitted</th><th>Priority</th><th>Status</th><th>Assigned to</th></tr></thead>
+                <thead><tr><th>Ticket</th><th>Category</th><th>Issue</th><th>Area</th><th>Submitted</th><th>Due</th><th>Priority</th><th>Status</th><th>Assigned to</th></tr></thead>
                 <tbody>
                   {shown.map((t) => {
                     const r = ticketRights(profile, t), busy = saving === t.id;
@@ -230,6 +234,8 @@ export default function AdminPage() {
                         <td className="issue">{t.description}<br /><span className="mut">{t.location || 'No location given'}</span></td>
                         <td>{zoneName(t.zone_id)}</td>
                         <td className="when">{submittedAt(t.created_at)}</td>
+                        <td className="when">{t.due_on ? day(t.due_on) : <span className="mut">Not set</span>}
+                          {isOverdue(t) && <><br /><span className="pill late">{dueText(t)}</span></>}</td>
                         <td><Select label={`Priority for ${t.ticket_no}`} value={t.priority} disabled={busy || !r.manage} title={r.manage ? undefined : 'Set by an admin'} onChange={(v) => change(t, 'priority', v)}>
                           {PRIORITIES.map((p) => <option key={p}>{p}</option>)}</Select></td>
                         <td><Select label={`Status for ${t.ticket_no}`} value={t.status} disabled={busy || !r.handle} title={why} onChange={(v) => change(t, 'status', v)}>

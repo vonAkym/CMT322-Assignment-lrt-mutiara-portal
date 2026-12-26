@@ -2,10 +2,10 @@
 
 <p align="center">
 <em>Keeping Penang informed, one road closure at a time.</em><br><br>
-<img alt="HTML5" src="https://img.shields.io/badge/HTML5-123E6B?style=flat-square">
-<img alt="CSS3" src="https://img.shields.io/badge/CSS3-123E6B?style=flat-square">
-<img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-123E6B?style=flat-square">
-<img alt="Front end only" src="https://img.shields.io/badge/backend-none-E8A317?style=flat-square">
+<img alt="React" src="https://img.shields.io/badge/React-123E6B?style=flat-square">
+<img alt="Vite" src="https://img.shields.io/badge/Vite-123E6B?style=flat-square">
+<img alt="Leaflet" src="https://img.shields.io/badge/Leaflet-123E6B?style=flat-square">
+<img alt="Backend: Supabase" src="https://img.shields.io/badge/backend-Supabase-E8A317?style=flat-square">
 </p>
 
 ---
@@ -16,7 +16,9 @@ Building a railway through a living city asks a great deal of the people who liv
 
 **MutiaraInfo**, the community portal for the LRT Mutiara Line, answers both needs. It is a web platform where project teams and government bodies publish construction news, where residents and business owners see what is affected on a map, and where every complaint becomes a numbered ticket that can be followed until it is resolved.
 
-This repository holds a **front-end simulation** built for the group project of *CMT322 Web Engineering & Technologies* (2026/2027, Semester 1), Universiti Sains Malaysia. It runs entirely in the browser with sample data. No server or database is needed.
+This repository holds the full-stack web application built for the group project of *CMT322 Web Engineering & Technologies* (2026/2027, Semester 1), Universiti Sains Malaysia. The site is written in React and stores its data in a Supabase (PostgreSQL) database, with real sign-in for staff and residents. Roads, zones and dates are sample data.
+
+**Live site:** https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/
 
 ## Who it serves
 
@@ -28,6 +30,8 @@ This repository holds a **front-end simulation** built for the group project of 
 | **Construction teams** | A channel to post updates and act on assigned tickets |
 
 ## Screenshots
+
+These pictures show the first prototype (October 2026). The live site has a newer design.
 
 <p align="center"><img src="docs/screenshots/0-home.png" alt="Home page" width="85%"><br><sub><b>Home.</b> A gradient banner, search with zone filter, three information cards and common questions.</sub></p>
 
@@ -49,10 +53,10 @@ This repository holds a **front-end simulation** built for the group project of 
 
 | Module | Purpose | Main features |
 | --- | --- | --- |
-| **1. Construction Information Hub** | Share timely and reliable news | Posting updates, status labels, filters by zone, category and status, zone alerts |
+| **1. Construction Information Hub** | Share timely and reliable news | Posting advisories with photos and a map pin, works schedule, urgent alert banner, filters by area, type, status and date |
 | **2. Interactive Construction & Disruption Map** | Show what is affected, and where | Route map with stations, legend layers, zoom and pan, date slider, search, marker details, report from the map |
-| **3. Community Feedback & Complaint** | Give residents a voice | Category form, photo check, ticket number, ticket tracking |
-| **4. Admin & Feedback Tracking** | Turn complaints into action | Priority, assignment and status control, operational dashboard |
+| **3. Community Feedback & Complaint** | Give residents a voice | Category form, photo check, ticket number, ticket tracking with the team's replies, resident accounts |
+| **4. Admin & Feedback Tracking** | Turn complaints into action | Priority, assignment, status, replies and escalation, operational dashboard, CSV report and print to PDF, staff roles |
 
 ## How the modules connect
 
@@ -104,17 +108,38 @@ flowchart TB
       M1["Module 1: advisories<br/>home, advisories, schedule, Manage advisories"]
       M2["Module 2: map"]
       M3["Module 3: complaints<br/>report, feedback"]
-      M4["Module 4: admin<br/>sign-in, dashboard"]
+      M4["Module 4: admin<br/>sign-in, sign-up, dashboard"]
     end
     subgraph Supabase
       DB[("Postgres<br/>tables, RLS rules, functions")]
       ST["Storage<br/>photos"]
+      AU["Auth<br/>accounts, sessions"]
     end
     M1 & M2 & M3 & M4 --> DB
     M1 & M3 --> ST
+    M4 --> AU
 ```
 
 Advisories, zones and tickets are stored in Supabase, so everyone sees the same data. Row Level Security rules in the database decide who may read or change each table. The map is OpenStreetMap, drawn with the Leaflet library; its closures, routes and business access points are stored in Supabase too.
+
+### Accounts and roles
+
+| Who | Sign-in | What they can do |
+| --- | --- | --- |
+| **Visitor** | Not needed | Read advisories, use the map, report a complaint, track it by ticket number |
+| **Resident** | Creates an account on the site | The same as a visitor, with complaints sent while signed in linked to the account |
+| **Construction Team** | Account set up by an admin | Post advisories, edit the map, update and reply to the tickets given to them |
+| **Government Officer** | Account set up by an admin | Post advisories, edit the map, update and reply to escalated tickets and tickets given to them |
+| **Admin** | Account set up by another admin | Everything, including priority, assignment, escalation and staff roles |
+
+### Security
+
+- **Passwords** are hashed and checked by Supabase Auth. The site never stores them.
+- **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Visitors reach tickets only through two database functions, one to submit and one to track.
+- **Input checks** run in the form and again in the database (allowed values, text length, dates, photo type and size).
+- **Script injection:** React escapes text by default, and map marker names are shown as plain text.
+- **Sessions** end on sign-out, and staff are signed out after 15 minutes without activity.
+- **HTTPS** is used for the site and every call to Supabase.
 
 ### Web engineering principles applied
 
@@ -126,7 +151,7 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 
 ## Try it
 
-Open the live site: `https://<your-username>.github.io/CMT322-Assignment1-lrt-mutiara-portal/`
+Open the [live site](https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/).
 
 Or run it locally (needs Node.js):
 
@@ -144,7 +169,11 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 3. On **Map**, move the date slider, select a closed road and press *Report an issue here*.
 4. Submit the form and note the ticket number.
 5. Open **Feedback** and enter that number.
-6. Press **Sign in**, change the ticket's status, then check **Feedback** again.
+6. Press **Sign in** and use a staff account ([SETUP.md](SETUP.md) shows how to make one). Change the ticket's status, then check **Feedback** again.
+
+## Tests
+
+`npm test` runs the unit and component tests, and `npm run test:e2e` clicks through the site in a real browser. See [TESTING.md](TESTING.md).
 
 ## Repository structure
 
@@ -159,13 +188,13 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 │   │   ├── supabase.js     the Supabase connection and small helpers
 │   │   ├── config.js       Supabase URL and anon key
 │   │   ├── ZoneSelect.jsx  area dropdown, Icon.jsx icons, util.js dates and lists
-│   │   ├── staff.jsx       simulated staff sign-in
+│   │   ├── staff.jsx       sign-in for staff and residents, idle sign-out
 │   │   └── styles.css      all styles
 │   └── modules/            one folder per module, each with api.js (database calls) and routes.jsx (pages)
 │       ├── advisories/     Module 1: home, advisories, advisory detail, schedule, Manage advisories, urgent banner
 │       ├── map/            Module 2: disruption map
 │       ├── complaints/     Module 3: report a complaint, ticket tracking
-│       └── admin/          Module 4: sign-in and staff dashboard
+│       └── admin/          Module 4: sign-in, sign-up and staff dashboard
 ├── public/assets/img/      photos used by the site and the sample advisories
 ├── supabase/               database schema and sample data
 ├── .github/workflows/      builds the site and publishes it to GitHub Pages
@@ -179,16 +208,17 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 ## Limitations
 
 - All roads, zones and dates are sample data, not official project information.
-- There is no real login. *Sign in* simply opens the admin view.
-- Email notifications, the government approval step and the language switch are not included.
+- The site does not send emails about advisories or tickets. Zone alert sign-ups are hidden until it can.
+- The government approval step and the language switch are not included.
+- On the free plan, Supabase pauses a project that is not used for about a week. Open it before a demo.
 
 ## The team
 
-| Name | Matric no. | Role |
-| --- | --- | --- |
-| [Name 1] | [Matric no.] | [Role] |
-| [Name 2] | [Matric no.] | [Role] |
-| [Name 3] | [Matric no.] | [Role] |
-| [Name 4] | [Matric no.] | [Role] |
+| Name | Main area |
+| --- | --- |
+| Ahmad Asyraf Bin Ahmad Johari | Module 1: Construction Information Hub |
+| Muhammad Darwish Azrel Bin Mohd Zahir | Module 2: Interactive Construction & Disruption Map |
+| Hazim Muhsin Bin Munir | Module 3: Community Feedback & Complaint, resident accounts |
+| Danial Hakim Bin Kamal Azwa | Module 4: Admin & Feedback Tracking, database setup |
 
 *Course:* CMT322 Web Engineering & Technologies, School of Computer Sciences, Universiti Sains Malaysia.
