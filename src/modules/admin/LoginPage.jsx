@@ -3,9 +3,9 @@
 // or else to their own start page: the dashboard for staff, the home page for residents (HOME in shared/staff.jsx).
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { HOME, ROLE_NAMES, kindOf, useStaff } from '../../shared/staff.jsx';
-import PageHero from '../../shared/PageHero.jsx';
+import { HOME, kindOf, useStaff } from '../../shared/staff.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
+import AuthPage from './AuthPage.jsx';
 import ResendLink from './ResendLink.jsx';
 
 // Supabase's messages, in plain words (the sign-up page uses it too).
@@ -71,46 +71,43 @@ export default function LoginPage() {
   };
 
   return (
-    <section>
-      <PageHero kicker="Account" title="Sign in" sub="Residents sign in to follow their complaints. Staff sign in to manage tickets and advisories." />
+    <AuthPage title="Sign in" sub="Residents sign in to follow their complaints. Staff sign in to manage tickets and advisories.">
       {wrongKind && (
         <p className="note" role="status">That page is for {NEED[state.need]} only. You are signed in with a {kind} account: sign in with a {state.need} account to open it.</p>
       )}
-      <div className="row r3">
-        <form className="card stack" noValidate onSubmit={submit} aria-describedby={formErr ? 'lf-err' : undefined}>
-          <div>
-            <label htmlFor="le">Email</label>
-            <input id="le" className="in" type="email" autoComplete="username" inputMode="email" spellCheck={false}
-              aria-invalid={!!errs.email} aria-describedby={errs.email ? 'le-err' : undefined} {...field('email')} />
-            {errs.email && <p className="err" id="le-err">{errs.email}</p>}
-          </div>
-          <div>
-            <label htmlFor="lp">Password</label>
-            <div className="pw">
-              <input id="lp" className="in" type={show ? 'text' : 'password'} autoComplete="current-password"
-                aria-invalid={!!errs.password} aria-describedby={errs.password ? 'lp-err' : undefined} {...field('password')} />
-              <button type="button" className="pw-btn" aria-pressed={show} aria-controls="lp" onClick={() => setShow(!show)}>
-                {show ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {errs.password && <p className="err" id="lp-err">{errs.password}</p>}
-          </div>
-          {formErr && <p className="err" id="lf-err" role="alert">{formErr}</p>}
-          {unconfirmed && <ResendLink email={v.email} />}
-          <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={busy || !ready}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-        <div className="card">
-          <h2>New here?</h2>
-          <p>Residents can create a free account to keep their complaints in one place.</p>
-          <p><Link className="btn o" to="/signup" state={state}>Create a resident account</Link></p>
-          <h2>Staff</h2>
-          <p>Staff accounts are created by an admin and have one of these roles:</p>
-          <ul className="roles">{Object.values(ROLE_NAMES).map((r) => <li key={r}>{r}</li>)}</ul>
-          <p className="mut">You don&apos;t need an account to report a complaint or follow it: use your ticket number on the Feedback page.</p>
+      <form className="auth-form" noValidate onSubmit={submit} aria-describedby={formErr ? 'lf-err' : undefined}>
+        <div>
+          <label htmlFor="le">Email</label>
+          <input id="le" className="in" type="email" autoComplete="username" inputMode="email" spellCheck={false}
+            aria-invalid={!!errs.email} aria-describedby={errs.email ? 'le-err' : undefined} {...field('email')} />
+          {errs.email && <p className="err" id="le-err">{errs.email}</p>}
         </div>
+        <div>
+          <label htmlFor="lp">Password</label>
+          <div className="pw">
+            <input id="lp" className="in" type={show ? 'text' : 'password'} autoComplete="current-password"
+              aria-invalid={!!errs.password} aria-describedby={errs.password ? 'lp-err' : undefined} {...field('password')} />
+            <button type="button" className="pw-btn" aria-pressed={show} aria-controls="lp" onClick={() => setShow(!show)}>
+              {show ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {errs.password && <p className="err" id="lp-err">{errs.password}</p>}
+        </div>
+        {formErr && <p className="err" id="lf-err" role="alert">{formErr}</p>}
+        {unconfirmed && <ResendLink email={v.email} />}
+        <button className="btn" type="submit" disabled={busy || !ready}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+      <div className="auth-next">
+        <h2>New here?</h2>
+        <p>Residents can create a free account to keep their complaints in one place.</p>
+        <Link className="btn s" to="/signup" state={state}>Create a resident account</Link>
       </div>
-    </section>
+      <div className="auth-foot">
+        <p>You don&apos;t need an account to <Link to="/report">report a complaint</Link> or <Link to="/track">follow it with your ticket number</Link>.</p>
+        <p>Staff accounts are set up by an admin.</p>
+      </div>
+    </AuthPage>
   );
 }
