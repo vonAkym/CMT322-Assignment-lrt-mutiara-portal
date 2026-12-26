@@ -24,6 +24,7 @@ vi.mock('../../src/modules/advisories/api.js', async (orig) => ({
 }));
 
 const adminApi = await import('../../src/modules/admin/api.js');
+const advisoriesApi = await import('../../src/modules/advisories/api.js');
 const { default: App } = await import('../../src/App.jsx');
 
 const ADMIN = { full_name: 'Aisyah', role: 'admin' };
@@ -195,6 +196,38 @@ describe('sign-in form (UC01)', () => {
   it('sends staff who are already signed in straight to the dashboard', async () => {
     await openApp('#/login', { signedInAs: ADMIN });
     expect(await screen.findByRole('heading', { level: 1, name: 'Operational dashboard' })).toBeInTheDocument();
+  });
+});
+
+describe('works beside the sign-in form', () => {
+  const works = () => screen.findByRole('complementary', { name: 'Works under way' });
+  const work = (id, o) => ({ id, title: `Work ${id}`, category: 'Schedule', severity: 'Low', state: 'Published', photo_paths: [], ...o });
+
+  it('shows three of the works under way, urgent ones first, and counts them all', async () => {
+    advisoriesApi.listAdvisories.mockResolvedValueOnce([work(1), work(2), work(3), work(4, { severity: 'High' })]);
+    await openApp('#/login');
+    const box = within(await works());
+    expect(await box.findByText('4 advisories under way today')).toBeInTheDocument();
+    expect(advisoriesApi.listAdvisories).toHaveBeenCalledWith({ status: 'Ongoing' });
+    expect(within(box.getByRole('list')).getAllByRole('link').map((l) => l.getAttribute('href')))
+      .toEqual(['#/advisories/4', '#/advisories/1', '#/advisories/2']);
+  });
+
+  it('points to the schedule when nothing is under way', async () => {
+    await openApp('#/login');
+    const box = within(await works());
+    expect(await box.findByText('No works are under way today.')).toBeInTheDocument();
+    expect(box.getByRole('link', { name: 'See what is planned' })).toHaveAttribute('href', '#/schedule');
+  });
+
+  it('keeps the form working when the works cannot be loaded', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    advisoriesApi.listAdvisories.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await openApp('#/login');
+    await waitFor(() => expect(log).toHaveBeenCalled());
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(within(await works()).queryByText(/under way today/)).not.toBeInTheDocument();
+    log.mockRestore();
   });
 });
 

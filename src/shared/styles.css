@@ -407,11 +407,26 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 
 /* Account pages (AuthPage): the photo with the line on one side, the form on the other, across the full width. */
 .auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100vh - 124px); margin: 0 calc(50% - 50vw) -64px; } /* -64px: no gap above the footer */
-.auth-photo { position: relative; background: linear-gradient(rgba(12, 59, 46, .82), rgba(12, 59, 46, .9)), var(--img) center / cover no-repeat, #0C3B2E; }
-.auth-line { position: absolute; inset: 48px 32px; width: calc(100% - 64px); height: calc(100% - 96px); max-height: 760px; }
+.auth-photo { order: -1; color: #fff; background: linear-gradient(rgba(12, 59, 46, .9), rgba(12, 59, 46, .62) 45%, rgba(12, 59, 46, .8)), var(--img) center / cover no-repeat, #0C3B2E; }
+.auth-photo :focus-visible { outline-color: var(--gold); }
+.auth-photo-in { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; height: 100%; max-width: 760px; margin: 0 auto; padding: 56px 40px 48px; }
+.auth-line { position: absolute; left: 40px; top: 152px; width: calc(100% - 80px); height: calc(100% - 200px); max-height: 740px; }
 .auth-line polyline { fill: none; stroke: var(--gold); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
 .auth-line circle { fill: #0C3B2E; stroke: var(--gold); stroke-width: .8; }
 .auth-line text { fill: #fff; font: 500 3.8px "Outfit", Arial, sans-serif; }
+.auth-now, .auth-works { position: relative; }
+.auth-now h2 { margin: 0 0 6px; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
+.auth-now p { color: #F3EBDD; font-size: 17px; }
+.auth-works { align-self: flex-end; width: 312px; }
+.auth-works ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.auth-works li a { display: grid; grid-template-columns: 84px minmax(0, 1fr); min-height: 92px; overflow: hidden; border-radius: 14px; background: #0A2A20; color: #fff; text-decoration: none; transition: background-color .2s; }
+.auth-works li a:hover { background: #14533F; }
+.auth-works li a > :last-child { align-self: center; padding: 12px 14px; }
+.auth-works img { width: 100%; height: 100%; object-fit: cover; }
+.auth-ph { display: flex; align-items: center; justify-content: center; background: #14533F; color: var(--gold); }
+.auth-works b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.auth-works small { display: block; margin-top: 4px; color: #CFDDD5; font-size: 13px; }
+.auth-all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: #FFD666; font-weight: 600; font-size: 15px; }
 .auth-main { display: flex; justify-content: center; padding: 72px 40px 80px; }
 .auth-in { width: 100%; max-width: 440px; }
 .auth h1 { margin: 0 0 12px; font-size: clamp(34px, 3.4vw, 44px); font-weight: 800; line-height: 1.1; text-wrap: balance; }
@@ -429,10 +444,13 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 .auth-next .btn { margin-top: 20px; }
 .auth-foot { display: grid; gap: 12px; margin-top: 36px; color: var(--mut); font-size: 15px; }
 .auth-foot a { color: var(--pri); font-weight: 600; }
+@media (min-width: 1341px) { .auth-photo-in { min-height: 860px; } } /* room for the station names above the list */
+/* Too narrow for the line beside the list: the list takes the full width. */
+@media (max-width: 1340px) { .auth-line { display: none; } .auth-works { width: 100%; } .auth-photo-in { justify-content: flex-start; } }
 @media (max-width: 860px) {
   .auth { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .auth-photo { height: 112px; }
-  .auth-line { display: none; }
+  .auth-photo-in { display: none; }
   .auth-main { padding: 36px 20px 56px; }
 }
 
