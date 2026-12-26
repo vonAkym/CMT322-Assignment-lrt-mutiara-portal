@@ -146,6 +146,24 @@ test.describe('Module 3: report and track', () => {
     void errors;
   });
 
+  test('a complaint also gets a QR code; its address opens the ticket status (saving is faked)', async ({ page, errors }) => {
+    await fakeWrites(page, {
+      ticketNo: 'LRT-2099-0002',
+      track: { ticket_no: 'LRT-2099-0002', category: 'Dust', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
+    });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust on the shop front');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002/ });
+    await expect(qr).toBeVisible();
+    expect(await qr.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', 'LRT-2099-0002.png');
+    // The address the QR code holds (trackLink), opened as a phone would after scanning it.
+    await page.goto(`./#/track?ticket=LRT-2099-0002`);
+    await expect(page.getByRole('heading', { name: 'LRT-2099-0002' })).toBeVisible();
+    void errors;
+  });
+
   test('tracking shows the team’s reply and that the complaint went to the government (faked answer)', async ({ page, errors }) => {
     await fakeWrites(page, {
       track: {
