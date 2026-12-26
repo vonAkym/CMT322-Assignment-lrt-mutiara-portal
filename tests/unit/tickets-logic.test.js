@@ -1,6 +1,6 @@
 // src/modules/admin/tickets.js: ticket search and filters (UC03), counts (UC10), assignee choices (UC06).
 import { describe, expect, it } from 'vitest';
-import { actionError, assigneeOptions, checkNote, countBy, filterTickets, historyItem, readFilters, reporter, TEAMS } from '../../src/modules/admin/tickets.js';
+import { actionError, assigneeOptions, checkNote, countBy, dueText, filterTickets, historyItem, isOverdue, readFilters, reporter, TEAMS } from '../../src/modules/admin/tickets.js';
 
 const T = [
   { id: 1, ticket_no: 'LRT-2026-0001', category: 'Noise', description: 'Piling after 10 pm', location: 'Komtar', reporter_name: 'Ali', status: 'Submitted', priority: 'High', assigned_to: null },
@@ -8,7 +8,7 @@ const T = [
   { id: 3, ticket_no: 'LRT-2026-0003', category: 'Noise', description: 'Generator noise', location: null, reporter_name: 'Mei Ling', status: 'Resolved', priority: 'Low', assigned_to: 'Aisyah' },
 ];
 const ids = (list) => list.map((t) => t.id);
-const none = { q: '', category: '', zone: '', status: '', priority: '', assigned: '', escalated: '' };
+const none = { q: '', category: '', zone: '', status: '', priority: '', assigned: '', escalated: '', overdue: '' };
 
 describe('filterTickets', () => {
   it('returns every ticket with no filters', () => { expect(ids(filterTickets(T, none))).toEqual([1, 2, 3]); });
@@ -93,5 +93,37 @@ describe('UC08 and UC09 helpers', () => {
     expect(actionError({ code: 'P0002', message: 'No such ticket, or it is already escalated' }, 'escalate the ticket'))
       .toBe('Could not escalate the ticket: No such ticket, or it is already escalated.');
     expect(actionError(new Error('offline'), 'send the reply')).toBe('Could not send the reply. Please try again.');
+  });
+});
+
+describe('due dates', () => {
+  const today = '2026-12-26';
+  const due = (due_on, status = 'In progress') => ({ due_on, status });
+  it('is overdue from the day after the due date until it is resolved', () => {
+    expect(isOverdue(due('2026-12-25'), today)).toBe(true);
+    expect(isOverdue(due('2026-12-26'), today)).toBe(false);
+    expect(isOverdue(due('2026-12-25', 'Resolved'), today)).toBe(false);
+    expect(isOverdue(due(null), today)).toBe(false);
+    expect(isOverdue({ status: 'Submitted' }, today)).toBe(false); // before the migration
+  });
+  it('says how late a ticket is, or how long is left', () => {
+    expect(dueText(due('2026-12-25'), today)).toBe('1 day overdue');
+    expect(dueText(due('2026-12-20'), today)).toBe('6 days overdue');
+    expect(dueText(due('2026-12-26'), today)).toBe('Due today');
+    expect(dueText(due('2027-01-02'), today)).toBe('Due in 7 days');
+    expect(dueText(due('2026-12-20', 'Resolved'), today)).toBe('');
+    expect(dueText(due(null), today)).toBe('');
+  });
+  it('the overdue list holds only late, open tickets, the longest overdue first', () => {
+    const list = [
+      { id: 1, ...due('2020-02-01') }, { id: 2, ...due('2020-01-01') }, { id: 3, ...due('2020-01-01', 'Resolved') },
+      { id: 4, ...due('2999-01-01') }, { id: 5, ...due(null) },
+    ];
+    expect(ids(filterTickets(list, { ...none, overdue: '1' }))).toEqual([2, 1]);
+    expect(ids(list)).toEqual([1, 2, 3, 4, 5]); // the original order is kept
+  });
+  it('actionError says when the due date update has not been run', () => {
+    expect(actionError({ code: 'PGRST204', message: "Could not find the 'due_on' column of 'tickets' in the schema cache" }, 'save the changes'))
+      .toMatch(/needs the latest update .*ticket_due_dates/);
   });
 });

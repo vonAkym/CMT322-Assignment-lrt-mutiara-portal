@@ -396,7 +396,7 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 /* Each dropdown is as wide as its longest choice, so the whole word always shows. On narrow screens
    the table scrolls sideways inside its card instead of squeezing the columns. */
 .tickets th, .tickets .tno { white-space: nowrap; }
-.tickets .issue { min-width: 200px; }
+.tickets .issue { min-width: 160px; }
 .tickets select.in { width: auto; }
 
 /* Staff sign-in (Module 4): password field with a Show/Hide button inside it. */
