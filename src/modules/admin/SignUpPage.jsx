@@ -8,6 +8,7 @@ import { HOME, useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { explain } from './LoginPage.jsx';
+import ResendLink from './ResendLink.jsx';
 
 export const MIN_PASSWORD = 8;
 
@@ -63,8 +64,9 @@ export default function SignUpPage() {
       <section>
         <PageHero kicker="Account" title="Check your email" sub="One more step before you can sign in." />
         <div className="card stack" style={{ maxWidth: 640 }}>
-          <p className="ok" role="status">We sent a confirmation link to <b>{sentTo}</b>. Open it to confirm your account, then sign in.</p>
-          <p className="mut">No email after a few minutes? Check your spam folder.</p>
+          <p className="ok" role="status">We sent a confirmation link to <b>{sentTo}</b>. Open it to confirm the address is yours. You can't sign in until you do.</p>
+          <p className="mut">No email after a few minutes? Check your spam folder, or send it again.</p>
+          <ResendLink email={sentTo} justSent />
           <p><Link className="btn" to="/login" state={state}>Go to sign in</Link></p>
         </div>
       </section>

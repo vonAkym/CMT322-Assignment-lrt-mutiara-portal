@@ -4,11 +4,15 @@ import { sb, ok } from '../../shared/supabase.js';
 // ---------- Accounts ----------
 // New accounts are residents (the database gives every new profile that role). The confirmation email links back
 // to this page; add its address to Supabase's Redirect URLs (Authentication, URL Configuration), see SETUP.md.
+const siteAddress = () => window.location.origin + window.location.pathname;
 export const signUp = (email, password, fullName) =>
   sb.auth.signUp({
     email, password,
-    options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + window.location.pathname },
+    options: { data: { full_name: fullName }, emailRedirectTo: siteAddress() },
   }).then(ok);
+// Sends the confirmation email again.
+export const resendConfirmation = (email) =>
+  sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: siteAddress() } }).then(ok);
 export const signIn = (email, password) => sb.auth.signInWithPassword({ email, password }).then(ok);
 export const signOut = () => sb.auth.signOut();
 export async function myProfile() {

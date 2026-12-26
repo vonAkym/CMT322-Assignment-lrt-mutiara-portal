@@ -2,6 +2,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { openEmailLink } from './shared/emailLink.js';
+import { sb } from './shared/supabase.js';
 import './shared/styles.css';
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+// Only waits when the page was opened from the link in a confirmation email.
+openEmailLink(sb.auth).then(() => {
+  createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+});
