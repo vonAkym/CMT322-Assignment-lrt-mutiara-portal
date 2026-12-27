@@ -44,6 +44,21 @@ describe('database calls', () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it('reports a failed sign-in check as an error, not as "no complaints"', async () => {
+    const offline = Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError' });
+    vi.spyOn(fake.sb.auth, 'getUser').mockResolvedValue({ data: { user: null }, error: offline });
+    await expect(api.listMyTickets()).rejects.toThrow('Failed to fetch');
+    await expect(api.getMyTicket('LRT-2026-0007')).rejects.toThrow('Failed to fetch');
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('treats a missing session as nobody signed in', async () => {
+    const missing = Object.assign(new Error('Auth session missing!'), { name: 'AuthSessionMissingError' });
+    vi.spyOn(fake.sb.auth, 'getUser').mockResolvedValue({ data: { user: null }, error: missing });
+    expect(await api.listMyTickets()).toEqual([]);
+    expect(await api.getMyTicket('LRT-2026-0007')).toBeNull();
+  });
+
   it('gets one ticket of the resident with its history from track_ticket', async () => {
     const history = [{ status: 'Submitted', at: '2026-12-20T02:00:00Z', kind: 'status' }];
     fake.result = { data: TICKET({ escalated_at: '2026-12-21T00:00:00Z' }), error: null };
