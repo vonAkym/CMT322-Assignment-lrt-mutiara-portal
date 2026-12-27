@@ -1,5 +1,5 @@
 // My complaints: a signed-in resident's own complaints. Sign-in, the tickets and the history are faked (helpers.js).
-import { test, expect, open, fakeSignIn, fakeTickets, fakeWrites } from './helpers.js';
+import { test, expect, allow, open, fakeSignIn, fakeTickets, fakeWrites } from './helpers.js';
 
 const header = (page) => page.locator('header.top');
 const isPhone = (page) => page.viewportSize().width < 600;
@@ -70,4 +70,18 @@ test('visitors do not see My complaints in the header, and the page asks them to
   await page.goto('./#/my-complaints');
   await expect(page.locator('h1')).toHaveText('Sign in');
   void errors;
+});
+
+test('a dropped connection shows an error, not "No complaints yet" or "not found"', async ({ page, errors }) => {
+  await signInAsResident(page);
+  await expect(page.locator('.mycard')).toHaveCount(2);
+  await page.goto('./#/schedule');
+  await expect(page.locator('h1')).not.toHaveText('My complaints');
+  await page.route('**/auth/v1/user', (r) => r.abort());
+  await page.goto('./#/my-complaints');
+  await expect(page.getByRole('alert')).toHaveText('Could not load your complaints. Please try again later.');
+  await expect(page.getByText('No complaints yet')).toHaveCount(0);
+  await page.goto('./#/my-complaints/LRT-2099-0011');
+  await expect(page.getByRole('alert')).toHaveText('Could not load this complaint. Please try again later.');
+  allow(errors, /Failed to load resource/, /AuthRetryableFetchError|Failed to fetch/);
 });

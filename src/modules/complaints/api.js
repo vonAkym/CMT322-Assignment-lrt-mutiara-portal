@@ -26,10 +26,18 @@ export const trackTicket = async (ticketNo) => ok(await sb.rpc('track_ticket', {
 const MINE = 'id, ticket_no, category, description, location, status, assigned_to, created_at, escalated_at, '
   + 'photo_path, reporter_name, is_anonymous, zones(name)';
 
+// The signed-in person, or null when nobody is signed in. Supabase also answers "no user" when the check itself fails
+// (e.g. the connection dropped), so that error is thrown: the pages then say so, instead of "No complaints yet".
+async function signedInUser() {
+  const { data, error } = await sb.auth.getUser();
+  if (error && error.name !== 'AuthSessionMissingError') throw error;
+  return data.user;
+}
+
 // Every complaint the signed-in resident sent with their name, newest first. Anonymous complaints are not linked to
 // any account (submit_ticket leaves reporter_id empty), so they are never in this list.
 export async function listMyTickets() {
-  const { data: { user } } = await sb.auth.getUser();
+  const user = await signedInUser();
   if (!user) return [];
   return ok(await sb.from('tickets').select(MINE).eq('reporter_id', user.id).order('created_at', { ascending: false }));
 }
@@ -37,7 +45,7 @@ export async function listMyTickets() {
 // One of the signed-in resident's complaints, with its history and the team's replies (from track_ticket, which
 // leaves out the staff-only notes). Null when there is no such ticket or it is someone else's.
 export async function getMyTicket(ticketNo) {
-  const { data: { user } } = await sb.auth.getUser();
+  const user = await signedInUser();
   if (!user) return null;
   const t = ok(await sb.from('tickets').select(MINE).eq('reporter_id', user.id).eq('ticket_no', ticketNo).maybeSingle());
   if (!t) return null;
