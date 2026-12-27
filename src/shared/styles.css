@@ -514,3 +514,17 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 .tqr-wait { display: grid; place-items: center; font-size: 13px; color: #555; border: 1px dashed #bbb; }
 .tqr figcaption { flex: 1 1 160px; font-size: 14px; }
 .tqr a { font-weight: 600; color: inherit; }
+
+/* My complaints: the resident's list of complaints, and one complaint's details. */
+.mylist { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.mycard { display: flex; flex-direction: column; gap: 6px; height: 100%; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.mycard:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.mycard:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
+.mycard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mycard-cat { font-weight: 600; }
+.mycard-desc { color: var(--mut); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mydl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 8px; }
+.mydl dt { color: var(--mut); }
+.mydl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .mylist { grid-template-columns: 1fr; } .mydl { grid-template-columns: 1fr; gap: 2px; } .mydl dd { margin-bottom: 8px; } }
+.mynote a { color: var(--pri); font-weight: 600; }

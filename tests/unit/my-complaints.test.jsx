@@ -1,0 +1,167 @@
+// My complaints (signed-in residents): the database calls, the list page, one complaint's page,
+// and what the Report page tells a signed-in resident. The database is faked.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { fake } from './helpers/fakeSupabase.js';
+import { renderPage } from './helpers/render.jsx';
+
+vi.mock('../../src/shared/supabase.js', async (orig) => {
+  const { fake: f } = await import('./helpers/fakeSupabase.js');
+  const { SAMPLE_ZONES: z } = await import('./helpers/render.jsx');
+  return { ...(await orig()), sb: f.sb, listZones: async () => z };
+});
+const staffMock = vi.hoisted(() => ({ value: { resident: true } }));
+vi.mock('../../src/shared/staff.jsx', () => ({ useStaff: () => staffMock.value }));
+
+const api = await import('../../src/modules/complaints/api.js');
+const { default: MyComplaintsPage } = await import('../../src/modules/complaints/MyComplaintsPage.jsx');
+const { default: MyComplaintPage } = await import('../../src/modules/complaints/MyComplaintPage.jsx');
+const { default: ReportPage } = await import('../../src/modules/complaints/ReportPage.jsx');
+
+const TICKET = (o = {}) => ({
+  id: 7, ticket_no: 'LRT-2026-0007', category: 'Dust', description: 'Dust all over the shop front every morning',
+  location: 'Jalan Sample', status: 'In progress', assigned_to: 'Construction Team', created_at: '2026-12-20T02:00:00Z',
+  escalated_at: null, photo_path: null, reporter_name: 'Mei Ling', is_anonymous: false, zones: { name: 'George Town' }, ...o,
+});
+
+beforeEach(() => { fake.reset(); fake.user = { id: 'res-1' }; vi.restoreAllMocks(); staffMock.value = { resident: true }; });
+
+describe('database calls', () => {
+  it('lists only the signed-in resident\'s tickets, newest first, without the staff-only fields', async () => {
+    fake.result = { data: [TICKET()], error: null };
+    expect(await api.listMyTickets()).toEqual([TICKET()]);
+    expect(fake.calls).toContainEqual(['from', 'tickets']);
+    expect(fake.calls).toContainEqual(['eq', 'reporter_id', 'res-1']);
+    expect(fake.calls).toContainEqual(['order', 'created_at', { ascending: false }]);
+    const cols = fake.calls.find(([n]) => n === 'select')[1];
+    for (const secret of ['escalation_reason', 'priority', 'due_on', '*']) expect(cols).not.toContain(secret);
+  });
+
+  it('returns nothing, without asking the database, when nobody is signed in', async () => {
+    fake.user = null;
+    expect(await api.listMyTickets()).toEqual([]);
+    expect(await api.getMyTicket('LRT-2026-0007')).toBeNull();
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('gets one ticket of the resident with its history from track_ticket', async () => {
+    const history = [{ status: 'Submitted', at: '2026-12-20T02:00:00Z', kind: 'status' }];
+    fake.result = { data: TICKET({ escalated_at: '2026-12-21T00:00:00Z' }), error: null };
+    vi.spyOn(fake.sb, 'rpc').mockImplementation((fn, args) => {
+      fake.calls.push(['rpc', fn, args]);
+      return Promise.resolve({ data: { history }, error: null });
+    });
+    const t = await api.getMyTicket('LRT-2026-0007');
+    expect(fake.calls).toContainEqual(['eq', 'reporter_id', 'res-1']);
+    expect(fake.calls).toContainEqual(['eq', 'ticket_no', 'LRT-2026-0007']);
+    expect(fake.calls).toContainEqual(['rpc', 'track_ticket', { p_ticket_no: 'LRT-2026-0007' }]);
+    expect(t).toMatchObject({ ticket_no: 'LRT-2026-0007', escalated: true, history });
+  });
+
+  it('returns null for a ticket that is not the resident\'s', async () => {
+    fake.result = { data: null, error: null };
+    expect(await api.getMyTicket('LRT-2026-0001')).toBeNull();
+    expect(fake.calls.some(([n]) => n === 'rpc')).toBe(false);
+  });
+});
+
+describe('My complaints list', () => {
+
+  it('lists each complaint with its status, and opens its page when clicked', async () => {
+    vi.spyOn(api, 'listMyTickets').mockResolvedValue([
+      TICKET(), TICKET({ id: 3, ticket_no: 'LRT-2026-0003', category: 'Noise', status: 'Resolved', location: null }),
+    ]);
+    const { user } = renderPage(<MyComplaintsPage />, { path: '/my-complaints', others: ['/my-complaints/:no'] });
+    expect(screen.getByRole('heading', { level: 1, name: 'My complaints' })).toBeInTheDocument();
+    const items = await screen.findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByText('LRT-2026-0007')).toBeInTheDocument();
+    expect(within(items[0]).getByText('In progress')).toHaveClass('pill', 'on');
+    expect(within(items[0]).getByText('Dust · Jalan Sample')).toBeInTheDocument();
+    expect(within(items[1]).getByText('Resolved')).toHaveClass('pill', 'dn');
+    expect(screen.getByText('2 complaints · 1 still open')).toBeInTheDocument();
+    await user.click(within(items[1]).getByRole('link'));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0003');
+  });
+
+  it('points to the Report page when there are no complaints yet', async () => {
+    vi.spyOn(api, 'listMyTickets').mockResolvedValue([]);
+    const { user } = renderPage(<MyComplaintsPage />, { path: '/my-complaints', others: ['/report'] });
+    expect(await screen.findByRole('heading', { name: 'No complaints yet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Report a complaint' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/report');
+  });
+
+  it('says so when the list cannot be loaded', async () => {
+    vi.spyOn(api, 'listMyTickets').mockRejectedValue(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderPage(<MyComplaintsPage />, { path: '/my-complaints' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your complaints.');
+  });
+});
+
+describe('one complaint', () => {
+  const open = (no = 'LRT-2026-0007') =>
+    renderPage(<MyComplaintPage />, { path: '/my-complaints/:no', at: `/my-complaints/${no}`, others: ['/my-complaints'] });
+
+  it('shows what was reported, the status, and the history with the team\'s replies', async () => {
+    const spy = vi.spyOn(api, 'getMyTicket').mockResolvedValue({
+      ...TICKET({ photo_path: 'x.jpg' }), escalated: true,
+      history: [
+        { status: 'Submitted', at: '2026-12-20T02:00:00Z', kind: 'status' },
+        { status: 'In progress', at: '2026-12-21T02:00:00Z', kind: 'status' },
+        { status: 'In progress', at: '2026-12-22T02:00:00Z', kind: 'reply', note: 'Water spraying starts Monday.' },
+      ],
+    });
+    open();
+    expect(await screen.findByRole('heading', { level: 1, name: 'LRT-2026-0007' })).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith('LRT-2026-0007');
+    expect(screen.getByText('Dust all over the shop front every morning')).toBeInTheDocument();
+    expect(screen.getByText('George Town')).toBeInTheDocument();
+    expect(screen.getByText('Attached (only the team can view it)')).toBeInTheDocument();
+    expect(screen.getByText('Construction Team')).toBeInTheDocument();
+    expect(screen.getByText('This complaint has been passed to the government officers.')).toBeInTheDocument();
+    expect(screen.getByText('Water spraying starts Monday.')).toBeInTheDocument();
+    expect(screen.getByText('Reply from the team')).toBeInTheDocument();
+    expect(document.querySelectorAll('.step.d')).toHaveLength(3); // Submitted, Under review, In progress
+  });
+
+  it('shows "not found" for a number that is not one of the resident\'s complaints', async () => {
+    vi.spyOn(api, 'getMyTicket').mockResolvedValue(null);
+    const { user } = open('LRT-2026-0001');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Complaint not found' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /All my complaints/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints');
+  });
+});
+
+describe('Report page for a signed-in resident', () => {
+
+  it('says the complaint will appear in My complaints, and links to it after sending', async () => {
+    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0042');
+    const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/my-complaints/:no'] });
+    expect(screen.getByText('You are signed in, so this complaint will also appear in My complaints.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    await user.click(await screen.findByRole('link', { name: 'My complaints' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0042');
+  });
+
+  it('warns that a complaint without a name is not linked to the account', async () => {
+    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0043');
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
+    expect(screen.getByText(/not linked to your account and will not appear in My complaints/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('LRT-2026-0043')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My complaints' })).not.toBeInTheDocument();
+  });
+
+  it('says nothing about My complaints to visitors', async () => {
+    staffMock.value = { resident: false };
+    renderPage(<ReportPage />, { path: '/report' });
+    await waitFor(() => expect(screen.getByLabelText('Describe the issue')).toBeInTheDocument());
+    expect(screen.queryByText(/My complaints/)).not.toBeInTheDocument();
+  });
+});

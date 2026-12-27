@@ -14,8 +14,8 @@ const STAFF_MENU = [['/admin', ''], ['/map/edit', 'Edit map'], ['/manage', 'Mana
 // The dashboard link says who is signed in: Admin, Construction or Government.
 const DASHBOARD = { admin: 'Admin', construction: 'Construction', government: 'Government' };
 
-// Signed-in residents: the public pages for now (their own pages, such as My complaints, are added here).
-const RESIDENT_MENU = MENU;
+// Signed-in residents: the public pages, plus their own complaints.
+const RESIDENT_MENU = [...MENU, ['/my-complaints', 'My complaints']];
 
 const Brand = () => <Link className="brand" to="/" aria-label="MutiaraInfo, home"><Logo /></Link>;
 

@@ -26,9 +26,11 @@ function SignedInOnly({ need, children }) {
   return wasIn.current ? <Navigate to="/" replace /> : <Navigate to="/login" replace state={{ from: pathname, need }} />;
 }
 
+// Each page gets its own guard (key): React would otherwise reuse one guard across pages, and its memory of
+// "was signed in here" would carry over, e.g. sending a resident from My complaints to /admin home, not to sign in.
 const guard = (p) => {
   const need = p.staff ? 'staff' : p.resident ? 'resident' : null;
-  return need ? <SignedInOnly need={need}>{p.element}</SignedInOnly> : p.element;
+  return need ? <SignedInOnly key={p.path} need={need}>{p.element}</SignedInOnly> : p.element;
 };
 
 export default function App() {

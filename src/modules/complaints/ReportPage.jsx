@@ -1,11 +1,13 @@
 // Report page: sends a complaint to the database and shows the ticket number, with a QR code that opens its status.
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { isPhotoOk } from '../../shared/supabase.js';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
 import { submitTicket } from './api.js';
 import { trackUrl } from './TrackPage.jsx';
 import TicketQr from './TicketQr.jsx';
+import { myComplaintUrl } from './MyComplaintsPage.jsx';
+import { useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 
 const CATEGORIES = ['Noise', 'Dust', 'Road damage', 'Safety hazard', 'Blocked access', 'Other'];
@@ -23,6 +25,9 @@ export default function ReportPage() {
   const [photoErr, setPhotoErr] = useState('');
   const [sending, setSending] = useState(false);
   const [ticket, setTicket] = useState('');
+  const [linked, setLinked] = useState(false); // the new ticket is in My complaints (sent by a resident, with a name)
+  // Signed-in residents' complaints go to My complaints, unless sent without a name.
+  const resident = !!useStaff()?.resident;
 
   // Opening the page again from another marker or advisory fills in the new location.
   useEffect(() => { setV((x) => ({ ...x, location: params.get('location') || '' })); }, [params]);
@@ -41,6 +46,7 @@ export default function ReportPage() {
     setSending(true);
     try {
       setTicket(await submitTicket({ ...v, description: d, file }));
+      setLinked(resident && !v.anonymous);
       setV({ ...blank, location: '' });
       fileRef.current.value = '';
     } catch (err) {
@@ -66,6 +72,13 @@ export default function ReportPage() {
             {photoErr && <p className="err">{photoErr}</p>}</div>
           <div><label htmlFor="rn">Your name (optional)</label><input id="rn" className="in" {...field('name')} /></div>
           <label style={{ fontWeight: 400 }}><input type="checkbox" checked={v.anonymous} onChange={(e) => setV({ ...v, anonymous: e.target.checked })} /> Submit without my name</label>
+          {resident && (
+            <p className="mut small" role="note">
+              {v.anonymous
+                ? 'Sent without your name, this complaint is not linked to your account and will not appear in My complaints. Keep the ticket number to track it.'
+                : 'You are signed in, so this complaint will also appear in My complaints.'}
+            </p>
+          )}
           <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={sending}>{sending ? 'Sending…' : 'Submit complaint'}</button>
         </form>
         <div className="stack">
@@ -77,6 +90,7 @@ export default function ReportPage() {
               <p>Keep it to track your complaint.</p>
               <TicketQr ticketNo={ticket} />
               <button className="btn s" type="button" style={{ marginTop: 10 }} onClick={() => navigate(trackUrl(ticket))}>Track this ticket</button>
+              {linked && <p style={{ marginTop: 10 }}>It is also saved in <Link to={myComplaintUrl(ticket)}>My complaints</Link>.</p>}
             </div>
           )}
         </div>

@@ -13,7 +13,7 @@ export const ROLE_NAMES = { admin: 'Admin', construction: 'Construction Team', g
 export const RESIDENT_ROLE = 'resident';
 
 // Where each kind of account lands after signing in, when it did not ask for a page of its own.
-export const HOME = { staff: '/admin', resident: '/' };
+export const HOME = { staff: '/admin', resident: '/my-complaints' };
 
 // 'staff', 'resident', or null for a visitor (or an account with a role this site has no pages for, e.g. business).
 export const kindOf = (profile) => {

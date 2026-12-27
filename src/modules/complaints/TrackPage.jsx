@@ -2,9 +2,9 @@
 // the team's replies (Module 4, UC08) and whether it was passed to the government (UC09).
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { STAT, when } from '../../shared/util.js';
 import { trackTicket } from './api.js';
 import PageHero from '../../shared/PageHero.jsx';
+import TicketProgress from './TicketProgress.jsx';
 
 // Address of this page that looks up a ticket straight away, e.g. after submitting a report.
 export const trackUrl = (ticketNo) => `/track?ticket=${encodeURIComponent(ticketNo)}`;
@@ -37,7 +37,6 @@ export default function TrackPage() {
     if (s && s !== params.get('ticket')) setParams({ ticket: s }, { replace: true });
     else lookup(s);
   };
-  const i = t ? STAT.indexOf(t.status) : -1;
 
   return (
     <section>
@@ -54,22 +53,7 @@ export default function TrackPage() {
           <div className="card" aria-live="polite">
             <h2>{t.ticket_no}</h2>
             <p className="mut">{t.category} · {t.location || 'Not given'}<br />Assigned to: {t.assigned_to || 'Unassigned'}</p>
-            <div style={{ margin: '12px 0' }}>
-              {STAT.map((s, k) => (
-                <div className={`step${k <= i ? ' d' : ''}`} key={s}><i /><span style={k === i ? { fontWeight: 600 } : undefined}>{s}</span></div>
-              ))}
-            </div>
-            {t.escalated && <p className="note">This complaint has been passed to the government officers.</p>}
-            <h3>History</h3>
-            <ol className="thist">
-              {t.history.map((h, k) => (
-                <li key={k} className={h.kind === 'reply' ? 'k-reply' : undefined}>
-                  <b>{h.kind === 'reply' ? 'Reply from the team' : h.kind === 'escalated' ? 'Passed to the government officers' : h.status}</b>
-                  {' '}<span className="mut">· {when(h.at)}</span>
-                  {h.kind === 'reply' && h.note && <span className="hnote">{h.note}</span>}
-                </li>
-              ))}
-            </ol>
+            <TicketProgress t={t} />
           </div>
         )}
       </div>

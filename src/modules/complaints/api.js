@@ -19,3 +19,28 @@ export async function submitTicket({ category, description, location, zoneId, na
 
 // Returns the ticket's status and history, or null when there is no ticket with that number.
 export const trackTicket = async (ticketNo) => ok(await sb.rpc('track_ticket', { p_ticket_no: ticketNo }));
+
+// ---------- My complaints (signed-in residents) ----------
+// Only these columns: the row also holds staff-only fields (escalation reason, priority, due date) that the
+// resident's pages must not show, even though Row Level Security lets the reporter read their own row.
+const MINE = 'id, ticket_no, category, description, location, status, assigned_to, created_at, escalated_at, '
+  + 'photo_path, reporter_name, is_anonymous, zones(name)';
+
+// Every complaint the signed-in resident sent with their name, newest first. Anonymous complaints are not linked to
+// any account (submit_ticket leaves reporter_id empty), so they are never in this list.
+export async function listMyTickets() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return [];
+  return ok(await sb.from('tickets').select(MINE).eq('reporter_id', user.id).order('created_at', { ascending: false }));
+}
+
+// One of the signed-in resident's complaints, with its history and the team's replies (from track_ticket, which
+// leaves out the staff-only notes). Null when there is no such ticket or it is someone else's.
+export async function getMyTicket(ticketNo) {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return null;
+  const t = ok(await sb.from('tickets').select(MINE).eq('reporter_id', user.id).eq('ticket_no', ticketNo).maybeSingle());
+  if (!t) return null;
+  const progress = await trackTicket(t.ticket_no);
+  return { ...t, escalated: !!t.escalated_at, history: progress?.history || [] };
+}
