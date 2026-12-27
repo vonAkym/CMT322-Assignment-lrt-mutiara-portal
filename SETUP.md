@@ -94,7 +94,7 @@ Use `'construction'` or `'government'` instead of `'admin'` for the other staff 
 
 3. On the site, click **Sign in** and use that email and password. You land on the admin dashboard, and the header shows **Manage advisories** and **Admin**. You stay signed in on that browser until you click **Sign out**.
 
-Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on the home page, and the Row Level Security rules only let them read the tickets they reported themselves. Any other role (such as `business`) is refused at sign-in.
+Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on **My complaints**, which lists the complaints they reported while signed in (not the ones sent without a name), and the Row Level Security rules only let them read those tickets. Any other role (such as `business`) is refused at sign-in.
 
 ### Resident accounts
 
@@ -119,7 +119,7 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | --- | --- | --- | --- | --- |
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
-| 3. Complaints | `complaints/` | Report, Feedback | `submitTicket()`, `trackTicket()` | Done |
+| 3. Complaints | `complaints/` | Report (with a QR code for the new ticket), Feedback, My complaints and one complaint's page (signed-in residents) | `submitTicket()`, `trackTicket()`, `listMyTickets()`, `getMyTicket()` | Done |
 | 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.
