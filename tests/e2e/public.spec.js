@@ -1,5 +1,5 @@
 // What a resident does on the site, from start to finish. Saving is answered with fake replies (see helpers.js).
-import { test, expect, open, overflows, fakeWrites } from './helpers.js';
+import { test, expect, open, overflows, fakeWrites, allow } from './helpers.js';
 
 const isPhone = (page) => page.viewportSize().width < 600;
 // On a phone the menu links are inside the ☰ menu.
@@ -185,6 +185,26 @@ test.describe('Module 3: report and track', () => {
     await page.goto(`./#/track?ticket=LRT-2099-0002-H3MW9P`);
     await expect(page.getByRole('heading', { name: 'LRT-2099-0002-H3MW9P' })).toBeVisible();
     void errors;
+  });
+
+  // The hourly limit in submit_ticket (20261228000000_ticket_security.sql), answered the way PostgREST sends a database error.
+  test('the report form explains when the hourly complaint limit is reached (faked answer)', async ({ page, errors }) => {
+    await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({
+      status: 400,
+      json: { code: 'P0001', details: 'no_reporter', hint: 'complaint_rate_limit', message: 'Too many complaints have been sent without an account in the last hour. Please try again later.' },
+    }));
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
+    await page.getByLabel('Location').fill('Komtar');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('A lot of complaints have been sent without an account in the last hour.');
+    await expect(alert).toContainText('sign in and send it with your name');
+    await expect(page.getByLabel('Describe the issue')).toHaveValue('Piling after 10 pm every night');
+    await expect(page.getByLabel('Location')).toHaveValue('Komtar');
+    await expect(page.getByText('Your ticket number', { exact: true })).toHaveCount(0);
+    expect(await overflows(page)).toBe(false);
+    allow(errors, /status of 400/); // the browser always logs a refused request; the page itself logs nothing
   });
 
   test('tracking shows the team’s reply and that the complaint went to the government (faked answer)', async ({ page, errors }) => {

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderPage } from './helpers/render.jsx';
 
-vi.mock('../../src/modules/complaints/api.js', () => ({ submitTicket: vi.fn(), trackTicket: vi.fn() }));
+// The real limitReached is kept: it only reads the error, and the tests below check the page uses it.
+vi.mock('../../src/modules/complaints/api.js', async (orig) => ({ ...(await orig()), submitTicket: vi.fn(), trackTicket: vi.fn() }));
 vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { SAMPLE_ZONES } = await import('./helpers/render.jsx');
   return { ...(await orig()), listZones: async () => SAMPLE_ZONES };
@@ -188,6 +189,75 @@ describe('Report: area (for the Module 4 zone figures)', () => {
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ zoneId: '2' }));
     expect(await screen.findByText('LRT-2026-0050-H3MW9P')).toBeInTheDocument();
     expect(screen.getByLabelText('Area (optional)')).toHaveValue('');
+  });
+});
+
+// The hourly complaint limit (20261228000000_ticket_security.sql). Errors are shaped like Supabase's: PostgREST sends the
+// database error's message, details, hint and code.
+describe('Report: the hourly complaint limit', () => {
+  const refused = (details) => ({ code: 'P0001', details, hint: 'complaint_rate_limit', message: 'refused by the database' });
+
+  it('limitReached tells the two limits apart and ignores other errors', () => {
+    expect(api.limitReached(refused('account'))).toBe('account');
+    expect(api.limitReached(refused('no_reporter'))).toBe('no_reporter');
+    expect(api.limitReached({ code: 'P0001', message: 'other', hint: null, details: null })).toBeNull();
+    expect(api.limitReached(new Error('Failed to fetch'))).toBeNull();
+    expect(api.limitReached(undefined)).toBeNull();
+  });
+
+  it('explains the shared limit to a visitor, keeps what they wrote and logs no error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.submitTicket.mockRejectedValue(refused('no_reporter'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await user.type(screen.getByLabelText('Location'), 'Komtar');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('A lot of complaints have been sent without an account in the last hour.');
+    expect(alert).toHaveTextContent('sign in and send it with your name');
+    expect(alert).not.toHaveTextContent('refused by the database');
+    expect(screen.getByLabelText('Describe the issue')).toHaveValue('Loud piling at night');
+    expect(screen.getByLabelText('Location')).toHaveValue('Komtar');
+    expect(screen.queryByText(/Your ticket number/)).not.toBeInTheDocument();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('tells a signed-in resident they have sent 5 this hour', async () => {
+    const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
+    expect(limitMessage('account', { resident: true, anonymous: false })).toMatch(/^You have sent 5 complaints in the last hour/);
+    api.submitTicket.mockRejectedValue(refused('account'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Dust on the shop front');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You have sent 5 complaints in the last hour');
+    expect(screen.getByLabelText('Describe the issue')).toHaveValue('Dust on the shop front');
+  });
+
+  it('suggests sending with their name to a resident who ticked “Submit without my name”', async () => {
+    const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
+    expect(limitMessage('no_reporter', { resident: true, anonymous: true })).toContain('untick “Submit without my name”');
+    expect(limitMessage('no_reporter', { resident: true, anonymous: false })).not.toContain('sign in');
+  });
+
+  it('removes the message when the complaint is then sent', async () => {
+    api.submitTicket.mockRejectedValueOnce(refused('no_reporter')).mockResolvedValueOnce('LRT-2026-0044-PQ7RTW');
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('LRT-2026-0044-PQ7RTW')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('still shows other errors as before', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.submitTicket.mockRejectedValue({ code: 'P0001', message: 'Something else', hint: null, details: null });
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('Could not send your complaint: Something else')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

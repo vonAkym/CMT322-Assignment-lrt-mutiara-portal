@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { isPhotoOk } from '../../shared/supabase.js';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
-import { submitTicket } from './api.js';
+import { submitTicket, limitReached } from './api.js';
 import { trackUrl } from './TrackPage.jsx';
 import TicketQr from './TicketQr.jsx';
 import { myComplaintUrl } from './MyComplaintsPage.jsx';
@@ -11,6 +11,20 @@ import { useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 
 const CATEGORIES = ['Noise', 'Dust', 'Road damage', 'Safety hazard', 'Blocked access', 'Other'];
+
+// What to say when the database refuses a complaint because of the hourly limit (see limitReached in api.js).
+// The form keeps what was typed, so nothing has to be written again.
+export function limitMessage(limit, { resident, anonymous }) {
+  if (limit === 'account') {
+    return 'You have sent 5 complaints in the last hour, the most allowed. Please wait a while before sending another. What you wrote is still in the form.';
+  }
+  const tip = resident && anonymous
+    ? 'Please try again later, or untick “Submit without my name” to send it with your name.'
+    : resident
+      ? 'Please try again later.'
+      : 'Please try again later, or sign in and send it with your name.';
+  return `A lot of complaints have been sent without an account in the last hour. ${tip} What you wrote is still in the form.`;
+}
 
 // Address of this page with the location already filled in, e.g. from the map or an advisory.
 export const reportUrl = (location) => (location ? `/report?location=${encodeURIComponent(location)}` : '/report');
@@ -24,6 +38,7 @@ export default function ReportPage() {
   const [descErr, setDescErr] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
   const [sending, setSending] = useState(false);
+  const [limitMsg, setLimitMsg] = useState(''); // the hourly complaint limit was reached
   const [ticket, setTicket] = useState('');
   const [linked, setLinked] = useState(false); // the new ticket is in My complaints (sent by a resident, with a name)
   // Signed-in residents' complaints go to My complaints, unless sent without a name.
@@ -40,7 +55,7 @@ export default function ReportPage() {
     const d = v.description.trim(), file = fileRef.current.files[0];
     let ok = true;
     setDescErr(d.length < 5); if (d.length < 5) ok = false;
-    setPhotoErr('');
+    setPhotoErr(''); setLimitMsg('');
     if (file && !isPhotoOk(file)) { setPhotoErr('Photo must be a JPG or PNG up to 5 MB.'); ok = false; }
     if (!ok) return;
     setSending(true);
@@ -50,8 +65,10 @@ export default function ReportPage() {
       setV({ ...blank, location: '' });
       fileRef.current.value = '';
     } catch (err) {
-      console.error(err);
-      setPhotoErr(`Could not send your complaint: ${err.message}`);
+      const limit = limitReached(err);
+      // Reaching the limit is expected, not a fault, so it is not logged as an error.
+      if (limit) setLimitMsg(limitMessage(limit, { resident, anonymous: v.anonymous }));
+      else { console.error(err); setPhotoErr(`Could not send your complaint: ${err.message}`); }
     } finally {
       setSending(false);
     }
@@ -79,6 +96,7 @@ export default function ReportPage() {
                 : 'You are signed in, so this complaint will also appear in My complaints.'}
             </p>
           )}
+          {limitMsg && <p className="err" role="alert">{limitMsg}</p>}
           <button className="btn" type="submit" style={{ alignSelf: 'flex-start' }} disabled={sending}>{sending ? 'Sending…' : 'Submit complaint'}</button>
         </form>
         <div className="stack">

@@ -137,6 +137,7 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 - **Passwords** are hashed and checked by Supabase Auth. The site never stores them.
 - **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Only admins can change the name or role on an account. Visitors reach tickets only through two database functions, one to submit and one to track.
 - **Ticket numbers are hard to guess.** Anyone with a ticket number can see its status, so each new number ends in 6 random characters from a secure random source (for example `LRT-2026-0003-K7F2QX`), not only a number that counts up. Tickets from before keep their numbers.
+- **Complaint limit:** the database accepts at most 5 complaints an hour from each signed-in account, and 30 an hour in total from visitors and complaints sent without a name, even when many arrive at the same moment. The Report form explains when the limit is reached and keeps what was typed.
 - **Input checks** run in the form and again in the database (allowed values, text length, dates, photo type and size).
 - **Script injection:** React escapes text by default, and map marker names are shown as plain text.
 - **Sessions** end on sign-out, and staff and residents are signed out after 15 minutes without activity.

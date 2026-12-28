@@ -17,6 +17,14 @@ export async function submitTicket({ category, description, location, zoneId, na
   })); // returns the ticket number, e.g. LRT-2026-0003-K7F2QX
 }
 
+// submit_ticket refuses a complaint when too many were sent in the last hour (20261228000000_ticket_security.sql).
+// Returns which limit was reached: 'account' (5 an hour for a signed-in account) or 'no_reporter' (30 an hour in total
+// for visitors and complaints sent without a name). Null for any other error.
+export function limitReached(err) {
+  if (err?.hint !== 'complaint_rate_limit') return null;
+  return err.details === 'account' ? 'account' : 'no_reporter';
+}
+
 // Returns the ticket's status and history, or null when there is no ticket with that number.
 export const trackTicket = async (ticketNo) => ok(await sb.rpc('track_ticket', { p_ticket_no: ticketNo }));
 
