@@ -7,6 +7,8 @@ import PageHero from '../../shared/PageHero.jsx';
 import TicketProgress from './TicketProgress.jsx';
 
 // Address of this page that looks up a ticket straight away, e.g. after submitting a report.
+// Works for both kinds of ticket number: LRT-2026-0003-K7F2QX (new) and LRT-2026-0001 (tickets from before
+// 20261228000000_ticket_security.sql). The database ignores spaces around the number and lower-case letters.
 export const trackUrl = (ticketNo) => `/track?ticket=${encodeURIComponent(ticketNo)}`;
 
 export default function TrackPage() {
@@ -45,7 +47,7 @@ export default function TrackPage() {
       <div className="row r3">
         <div className="card stack">
           <div><label htmlFor="tq">Ticket number</label>
-            <input id="tq" className="in" placeholder="LRT-2026-0001" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') check(); }} /></div>
+            <input id="tq" className="in" placeholder="LRT-2026-0003-K7F2QX" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') check(); }} /></div>
           <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={check}>Check status</button>
           {err && <p className="err">{err}</p>}
         </div>

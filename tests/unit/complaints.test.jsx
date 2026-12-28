@@ -53,14 +53,14 @@ describe('Report a complaint', () => {
   });
 
   it('sends the complaint, shows the ticket number and clears the form', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.selectOptions(screen.getByLabelText('Category'), 'Dust');
     await user.type(screen.getByLabelText('Describe the issue'), '  Dust all over the shop front  ');
     await user.type(screen.getByLabelText('Location'), 'Jalan Sample');
     await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
-    expect(await screen.findByText('LRT-2026-0042')).toBeInTheDocument();
+    expect(await screen.findByText('LRT-2026-0042-K7F2QX')).toBeInTheDocument();
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({
       category: 'Dust', description: 'Dust all over the shop front', location: 'Jalan Sample', anonymous: true, file: undefined,
     }));
@@ -68,29 +68,29 @@ describe('Report a complaint', () => {
   });
 
   it('opens tracking for the new ticket', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await user.click(await screen.findByRole('button', { name: 'Track this ticket' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042');
+    expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042-K7F2QX');
   });
 
   it('shows a QR code that opens the status of the new ticket, and lets the resident download it', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
-    const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042/ });
+    const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042-K7F2QX/ });
     expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
     const dl = screen.getByRole('link', { name: 'Download QR code' });
-    expect(dl).toHaveAttribute('download', 'LRT-2026-0042.png');
+    expect(dl).toHaveAttribute('download', 'LRT-2026-0042-K7F2QX.png');
     expect(dl).toHaveAttribute('href', img.getAttribute('src'));
   });
 
   it('points the QR code at the tracking page for that ticket', async () => {
     const { trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
-    expect(trackLink('LRT-2026-0042')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042`);
+    expect(trackLink('LRT-2026-0042-K7F2QX')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042-K7F2QX`);
   });
 
   it('says so when sending fails', async () => {
@@ -179,14 +179,62 @@ describe('Feedback: replies and escalation from staff (Module 4, UC08 and UC09)'
 
 describe('Report: area (for the Module 4 zone figures)', () => {
   it('sends the chosen area, and none when “Not sure”', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0050');
+    api.submitTicket.mockResolvedValue('LRT-2026-0050-H3MW9P');
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
     await screen.findByRole('option', { name: 'Jelutong' });
     await user.selectOptions(screen.getByLabelText('Area (optional)'), 'Jelutong');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ zoneId: '2' }));
-    expect(await screen.findByText('LRT-2026-0050')).toBeInTheDocument();
+    expect(await screen.findByText('LRT-2026-0050-H3MW9P')).toBeInTheDocument();
     expect(screen.getByLabelText('Area (optional)')).toHaveValue('');
+  });
+});
+
+// New tickets end in 6 random characters (20261228000000_ticket_security.sql). Tickets from before keep their
+// old numbers, so tracking and the QR code must work with both.
+describe('ticket numbers: the new format and the old one', () => {
+  const NUMBERS = [['new', 'LRT-2026-0003-K7F2QX'], ['old', 'LRT-2026-0001']];
+  const found = (no) => ({ ticket_no: no, category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: '2026-11-01T02:00:00Z' }] });
+
+  it('shows a new-format number as the example in the box', () => {
+    renderPage(<TrackPage />, { path: '/track' });
+    expect(screen.getByLabelText('Ticket number')).toHaveAttribute('placeholder', 'LRT-2026-0003-K7F2QX');
+  });
+
+  it.each(NUMBERS)('looks up a %s number from the address (the QR code opens this)', async (_, no) => {
+    const { trackUrl } = await import('../../src/modules/complaints/TrackPage.jsx');
+    api.trackTicket.mockResolvedValue(found(no));
+    renderPage(<TrackPage />, { path: '/track', at: trackUrl(no) });
+    expect(await screen.findByRole('heading', { name: no })).toBeInTheDocument();
+    expect(api.trackTicket).toHaveBeenCalledWith(no);
+  });
+
+  it.each(NUMBERS)('looks up a typed %s number and puts it in the address', async (_, no) => {
+    api.trackTicket.mockResolvedValue(found(no));
+    const { user } = renderPage(<TrackPage />, { path: '/track' });
+    await user.type(screen.getByLabelText('Ticket number'), `${no}{Enter}`);
+    expect(await screen.findByRole('heading', { name: no })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(`/track?ticket=${no}`);
+  });
+
+  it('sends a number typed in small letters as it is: the database ignores case', async () => {
+    api.trackTicket.mockResolvedValue(found('LRT-2026-0003-K7F2QX'));
+    const { user } = renderPage(<TrackPage />, { path: '/track' });
+    await user.type(screen.getByLabelText('Ticket number'), 'lrt-2026-0003-k7f2qx{Enter}');
+    expect(await screen.findByRole('heading', { name: 'LRT-2026-0003-K7F2QX' })).toBeInTheDocument();
+    expect(api.trackTicket).toHaveBeenCalledWith('lrt-2026-0003-k7f2qx');
+  });
+
+  it.each(NUMBERS)('makes the QR code from the tracking link of a %s number', async (_, no) => {
+    const { default: QRCode } = await import('qrcode');
+    const { default: TicketQr, trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
+    const spy = vi.spyOn(QRCode, 'toDataURL');
+    renderPage(<TicketQr ticketNo={no} />);
+    expect(await screen.findByRole('img', { name: `QR code for ticket ${no}. Scan it to see the status of your complaint.` })).toBeInTheDocument();
+    expect(trackLink(no)).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=${no}`);
+    expect(spy).toHaveBeenCalledWith(trackLink(no), expect.any(Object));
+    expect(screen.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', `${no}.png`);
+    spy.mockRestore();
   });
 });

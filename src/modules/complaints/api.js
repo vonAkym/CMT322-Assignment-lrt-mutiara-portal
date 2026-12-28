@@ -14,7 +14,7 @@ export async function submitTicket({ category, description, location, zoneId, na
     p_category: category, p_description: description, p_location: location || null,
     p_photo_path: photoPath, p_name: name || null, p_anonymous: !!anonymous,
     ...(zoneId ? { p_zone_id: +zoneId } : {}),
-  })); // returns the ticket number, e.g. LRT-2026-0001
+  })); // returns the ticket number, e.g. LRT-2026-0003-K7F2QX
 }
 
 // Returns the ticket's status and history, or null when there is no ticket with that number.

@@ -153,23 +153,23 @@ describe('one complaint', () => {
 describe('Report page for a signed-in resident', () => {
 
   it('says the complaint will appear in My complaints, and links to it after sending', async () => {
-    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0042');
+    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/my-complaints/:no'] });
     expect(screen.getByText('You are signed in, so this complaint will also appear in My complaints.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await user.click(await screen.findByRole('link', { name: 'My complaints' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0042');
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0042-K7F2QX');
   });
 
   it('warns that a complaint without a name is not linked to the account', async () => {
-    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0043');
+    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0043-P9TZ4C');
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
     expect(screen.getByText(/not linked to your account and will not appear in My complaints/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
-    expect(await screen.findByText('LRT-2026-0043')).toBeInTheDocument();
+    expect(await screen.findByText('LRT-2026-0043-P9TZ4C')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'My complaints' })).not.toBeInTheDocument();
   });
 
@@ -178,5 +178,39 @@ describe('Report page for a signed-in resident', () => {
     renderPage(<ReportPage />, { path: '/report' });
     await waitFor(() => expect(screen.getByLabelText('Describe the issue')).toBeInTheDocument());
     expect(screen.queryByText(/My complaints/)).not.toBeInTheDocument();
+  });
+});
+
+// New tickets end in 6 random characters (20261228000000_ticket_security.sql); older tickets keep their numbers.
+describe('ticket numbers: the new format and the old one', () => {
+  const NUMBERS = [['new', 'LRT-2026-0008-K7F2QX'], ['old', 'LRT-2026-0007']];
+
+  it.each(NUMBERS)('asks the database for the resident\'s ticket with a %s number', async (_, no) => {
+    fake.result = { data: TICKET({ ticket_no: no }), error: null };
+    vi.spyOn(fake.sb, 'rpc').mockImplementation((fn, args) => {
+      fake.calls.push(['rpc', fn, args]);
+      return Promise.resolve({ data: { history: [] }, error: null });
+    });
+    expect(await api.getMyTicket(no)).toMatchObject({ ticket_no: no });
+    expect(fake.calls).toContainEqual(['eq', 'ticket_no', no]);
+    expect(fake.calls).toContainEqual(['rpc', 'track_ticket', { p_ticket_no: no }]);
+  });
+
+  it('lists both kinds of number and links each to its page', async () => {
+    vi.spyOn(api, 'listMyTickets').mockResolvedValue([TICKET({ id: 8, ticket_no: 'LRT-2026-0008-K7F2QX' }), TICKET()]);
+    const { user } = renderPage(<MyComplaintsPage />, { path: '/my-complaints', others: ['/my-complaints/:no'] });
+    const items = await screen.findAllByRole('listitem');
+    expect(within(items[0]).getByText('LRT-2026-0008-K7F2QX')).toBeInTheDocument();
+    expect(within(items[1]).getByText('LRT-2026-0007')).toBeInTheDocument();
+    await user.click(within(items[0]).getByRole('link'));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0008-K7F2QX');
+  });
+
+  it.each(NUMBERS)('opens the page of a complaint with a %s number, with its QR code', async (_, no) => {
+    const spy = vi.spyOn(api, 'getMyTicket').mockResolvedValue({ ...TICKET({ ticket_no: no }), escalated: false, history: [{ status: 'Submitted', at: '2026-12-20T02:00:00Z', kind: 'status' }] });
+    renderPage(<MyComplaintPage />, { path: '/my-complaints/:no', at: `/my-complaints/${no}`, others: ['/my-complaints'] });
+    expect(await screen.findByRole('heading', { level: 1, name: no })).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(no);
+    expect(await screen.findByRole('img', { name: new RegExp(`QR code for ticket ${no}\\.`) })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 // What a resident does on the site, from start to finish. Saving is answered with fake replies (see helpers.js).
-import { test, expect, open, fakeWrites } from './helpers.js';
+import { test, expect, open, overflows, fakeWrites } from './helpers.js';
 
 const isPhone = (page) => page.viewportSize().width < 600;
 // On a phone the menu links are inside the ☰ menu.
@@ -128,39 +128,62 @@ test.describe('Module 3: report and track', () => {
     await expect(page.getByText('Please describe the issue (at least 5 characters).')).toBeVisible();
   });
 
+  // New ticket numbers end in 6 random characters (20261228000000_ticket_security.sql).
   test('a complaint gets a ticket number, which opens tracking (saving is faked)', async ({ page, errors }) => {
     await fakeWrites(page, {
-      ticketNo: 'LRT-2099-0001',
-      track: { ticket_no: 'LRT-2099-0001', category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
+      ticketNo: 'LRT-2099-0001-K7F2QX',
+      track: { ticket_no: 'LRT-2099-0001-K7F2QX', category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
     });
     await open(page, '/report');
     await page.getByLabel('Category').selectOption('Noise');
     await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
     await page.getByLabel('Location').fill('Komtar');
     await page.getByRole('button', { name: 'Submit complaint' }).click();
-    await expect(page.getByText('LRT-2099-0001')).toBeVisible();
+    await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
+    expect(await overflows(page), 'the longer number fits the screen').toBe(false);
     await page.getByRole('button', { name: 'Track this ticket' }).click();
-    await expect(page).toHaveURL(/#\/track\?ticket=LRT-2099-0001/);
-    await expect(page.getByRole('heading', { name: 'LRT-2099-0001' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/track\?ticket=LRT-2099-0001-K7F2QX$/);
+    await expect(page.getByRole('heading', { name: 'LRT-2099-0001-K7F2QX' })).toBeVisible();
     await expect(page.getByText('Assigned to: Unassigned')).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    void errors;
+  });
+
+  test('a ticket number typed by hand opens tracking, new or old format (faked answer)', async ({ page, errors }) => {
+    const found = (no) => ({ ticket_no: no, category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] });
+    const asked = [];
+    await page.route('**/rest/v1/rpc/track_ticket', (r) => {
+      const no = r.request().postDataJSON().p_ticket_no;
+      asked.push(no);
+      return r.fulfill({ json: found(no.trim().toUpperCase()) }); // the database ignores spaces and case too
+    });
+    await open(page, '/track');
+    await expect(page.getByLabel('Ticket number')).toHaveAttribute('placeholder', 'LRT-2026-0003-K7F2QX');
+    for (const [typed, shown] of [['lrt-2099-0003-k7f2qx', 'LRT-2099-0003-K7F2QX'], ['LRT-2026-0001', 'LRT-2026-0001']]) {
+      await page.getByLabel('Ticket number').fill(typed);
+      await page.getByRole('button', { name: 'Check status' }).click();
+      await expect(page.getByRole('heading', { name: shown, exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/track\\?ticket=${typed}$`));
+    }
+    expect(asked).toEqual(['lrt-2099-0003-k7f2qx', 'LRT-2026-0001']);
     void errors;
   });
 
   test('a complaint also gets a QR code; its address opens the ticket status (saving is faked)', async ({ page, errors }) => {
     await fakeWrites(page, {
-      ticketNo: 'LRT-2099-0002',
-      track: { ticket_no: 'LRT-2099-0002', category: 'Dust', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
+      ticketNo: 'LRT-2099-0002-H3MW9P',
+      track: { ticket_no: 'LRT-2099-0002-H3MW9P', category: 'Dust', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
     });
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Dust on the shop front');
     await page.getByRole('button', { name: 'Submit complaint' }).click();
-    const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002/ });
+    const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002-H3MW9P\./ });
     await expect(qr).toBeVisible();
     expect(await qr.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await expect(page.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', 'LRT-2099-0002.png');
+    await expect(page.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', 'LRT-2099-0002-H3MW9P.png');
     // The address the QR code holds (trackLink), opened as a phone would after scanning it.
-    await page.goto(`./#/track?ticket=LRT-2099-0002`);
-    await expect(page.getByRole('heading', { name: 'LRT-2099-0002' })).toBeVisible();
+    await page.goto(`./#/track?ticket=LRT-2099-0002-H3MW9P`);
+    await expect(page.getByRole('heading', { name: 'LRT-2099-0002-H3MW9P' })).toBeVisible();
     void errors;
   });
 
@@ -185,9 +208,14 @@ test.describe('Module 3: report and track', () => {
 
   test('tracking an unknown ticket says so (real database)', async ({ page, errors }) => {
     await open(page, '/track');
-    await page.getByLabel('Ticket number').fill('LRT-1900-9999');
-    await page.getByRole('button', { name: 'Check status' }).click();
-    await expect(page.getByText('No ticket found with that number.')).toBeVisible();
+    for (const no of ['LRT-1900-9999-AAAAAA', 'LRT-1900-9999']) { // new and old format
+      await page.getByLabel('Ticket number').fill(no);
+      const answered = page.waitForResponse('**/rest/v1/rpc/track_ticket');
+      await page.getByRole('button', { name: 'Check status' }).click();
+      expect((await answered).ok()).toBe(true);
+      await expect(page).toHaveURL(new RegExp(`ticket=${no}$`));
+      await expect(page.getByText('No ticket found with that number.')).toBeVisible();
+    }
     void errors;
   });
 });

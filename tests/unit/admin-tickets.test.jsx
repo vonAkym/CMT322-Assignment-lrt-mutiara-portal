@@ -347,3 +347,27 @@ describe('ticket page: escalate (UC09)', () => {
     expect(screen.queryByRole('button', { name: /^Escalate/ })).not.toBeInTheDocument();
   });
 });
+
+// New tickets end in 6 random characters (20261228000000_ticket_security.sql); older tickets keep their numbers,
+// so the dashboard shows both kinds side by side.
+describe('ticket numbers: the new format and the old one', () => {
+  const NEW = ticket({ id: 4, ticket_no: 'LRT-2026-0004-K7F2QX', description: 'Dust at the bus stop', created_at: '2026-12-28T02:00:00Z' });
+
+  it('lists and links both kinds of number, and finds a ticket by its random part', async () => {
+    api.listTickets.mockResolvedValue([...TICKETS, NEW]);
+    const { user } = dashboard();
+    expect(await screen.findByRole('link', { name: 'LRT-2026-0004-K7F2QX' })).toHaveAttribute('href', '/admin/tickets/LRT-2026-0004-K7F2QX');
+    expect(screen.getByRole('link', { name: 'LRT-2026-0001' })).toHaveAttribute('href', '/admin/tickets/LRT-2026-0001');
+    expect(screen.getByLabelText('Status for LRT-2026-0004-K7F2QX')).toHaveValue('Submitted');
+    await user.type(screen.getByLabelText('Search'), 'k7f2qx');
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(within(rows()[0]).getByRole('link')).toHaveTextContent('LRT-2026-0004-K7F2QX');
+  });
+
+  it.each([['new', 'LRT-2026-0004-K7F2QX'], ['old', 'LRT-2026-0001']])('opens the ticket page of a %s number', async (_, no) => {
+    api.getTicket.mockResolvedValue(ticket({ ticket_no: no, history: [{ id: 10, status: 'Submitted', note: null, created_at: '2026-11-01T02:00:00Z' }] }));
+    renderPage(<TicketPage />, { path: '/admin/tickets/:no', at: `/admin/tickets/${no}`, others: ['/admin'] });
+    expect(await screen.findByRole('heading', { level: 1, name: no })).toBeInTheDocument();
+    expect(api.getTicket).toHaveBeenCalledWith(no);
+  });
+});

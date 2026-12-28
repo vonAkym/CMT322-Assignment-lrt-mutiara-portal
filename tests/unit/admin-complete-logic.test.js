@@ -111,4 +111,13 @@ describe('summary report file (UC11)', () => {
     expect(lines.find((l) => l.startsWith('LRT-2026-0001'))).toMatch(/,Noise,George Town,,Medium,Submitted,Ravi,31 Jan 2020,Yes,No,3 h,"Loud, at night"$/);
     expect(lines.find((l) => l.startsWith('LRT-2026-0002'))).toMatch(/,Dust,No area given,.*,Unassigned,,No,Yes,–,/);
   });
+  it('writes new ticket numbers (with the random part) and old ones as they are', () => {
+    const csv = summaryReport({
+      tickets: [t({ ticket_no: 'LRT-2026-0004-K7F2QX' }), t({ id: 2 })],
+      events: [], zoneName: () => 'No area given', filters: {}, now: new Date('2026-12-28T10:00:00Z'),
+    });
+    const lines = csv.split('\r\n');
+    expect(lines.some((l) => l.startsWith('LRT-2026-0004-K7F2QX,'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('LRT-2026-0001,'))).toBe(true);
+  });
 });

@@ -13,7 +13,7 @@ try {
   const zones = await listZones(), updates = await listAdvisories();
   s.textContent = `Connected. ${zones.length} zones and ${updates.length} published advisories found.`; s.className = 'ok';
   o.textContent = JSON.stringify({ zones, firstUpdate: updates[0] }, null, 2);
-  console.log('track_ticket works:', await trackTicket('LRT-0000-0000'));
+  console.log('track_ticket works:', await trackTicket('LRT-0000-0000-AAAAAA'));
 } catch (e) {
   s.textContent = 'Not connected: ' + e.message; s.className = 'bad';
   o.textContent = 'Check src/shared/config.js (URL and key), that the SQL files were run, and that the project is not paused.';

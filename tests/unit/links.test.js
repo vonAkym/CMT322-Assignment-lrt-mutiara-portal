@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { advisoriesUrl } from '../../src/modules/advisories/AdvisoriesPage.jsx';
 import { trackUrl } from '../../src/modules/complaints/TrackPage.jsx';
 import { reportUrl } from '../../src/modules/complaints/ReportPage.jsx';
+import { myComplaintUrl } from '../../src/modules/complaints/MyComplaintsPage.jsx';
 import { where } from '../../src/modules/advisories/AdvisoryCard.jsx';
 
 describe('advisoriesUrl', () => {
@@ -16,9 +17,18 @@ describe('advisoriesUrl', () => {
 
 describe('trackUrl and reportUrl', () => {
   it('put the ticket number and location in the address safely', () => {
-    expect(trackUrl('LRT-2026-0001')).toBe('/track?ticket=LRT-2026-0001');
+    expect(trackUrl('LRT-2026-0003-K7F2QX')).toBe('/track?ticket=LRT-2026-0003-K7F2QX');
+    expect(trackUrl('LRT-2026-0001')).toBe('/track?ticket=LRT-2026-0001'); // tickets from before the random part
+    expect(trackUrl(' lrt 1&2 ')).toBe('/track?ticket=%20lrt%201%262%20');
     expect(reportUrl('Jalan A & B')).toBe('/report?location=Jalan%20A%20%26%20B');
     expect(reportUrl('')).toBe('/report');
+  });
+});
+
+describe('myComplaintUrl', () => {
+  it('opens one complaint, with a new or an old ticket number', () => {
+    expect(myComplaintUrl('LRT-2026-0003-K7F2QX')).toBe('/my-complaints/LRT-2026-0003-K7F2QX');
+    expect(myComplaintUrl('LRT-2026-0001')).toBe('/my-complaints/LRT-2026-0001');
   });
 });
 

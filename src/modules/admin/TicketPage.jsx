@@ -2,7 +2,7 @@
 // and the staff controls for it: priority (UC05), assignee (UC06), due date, status (UC07), a reply the resident
 // reads when tracking the ticket (UC08), and escalation to the government (UC09).
 // What a person may change depends on their role (ticketRights in tickets.js; the database checks the same rule).
-// Address: #/admin/tickets/LRT-2026-0001
+// Address: #/admin/tickets/LRT-2026-0003-K7F2QX (or LRT-2026-0001 for tickets from before the random part was added)
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useZones } from '../../shared/ZoneSelect.jsx';

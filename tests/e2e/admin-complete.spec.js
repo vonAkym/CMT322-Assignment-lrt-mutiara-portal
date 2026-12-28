@@ -91,14 +91,14 @@ test('Manage staff roles is refused for other staff', async ({ page }) => {
 test('the Report form sends the chosen area with the complaint', async ({ page, errors }) => {
   await fakeWrites(page);
   let sent;
-  await page.route('**/rest/v1/rpc/submit_ticket', async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ json: 'LRT-2099-0003' }); });
+  await page.route('**/rest/v1/rpc/submit_ticket', async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ json: 'LRT-2099-0003-P9TZ4C' }); });
   await page.goto('./#/report');
   await page.getByLabel('Describe the issue').fill('Blocked entrance to my shop');
   const area = page.getByLabel('Area (optional)');
   await expect(area.locator('option')).not.toHaveCount(1); // the areas have loaded
   await area.selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Submit complaint' }).click();
-  await expect(page.getByText('LRT-2099-0003')).toBeVisible();
+  await expect(page.getByText('LRT-2099-0003-P9TZ4C')).toBeVisible();
   expect(sent.p_zone_id).toBeGreaterThan(0);
   void errors;
 });

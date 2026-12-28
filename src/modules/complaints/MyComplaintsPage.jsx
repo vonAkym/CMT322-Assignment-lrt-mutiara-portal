@@ -7,7 +7,7 @@ import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { listMyTickets } from './api.js';
 
-// Address of one complaint's page, e.g. /my-complaints/LRT-2026-0001.
+// Address of one complaint's page, e.g. /my-complaints/LRT-2026-0003-K7F2QX.
 export const myComplaintUrl = (ticketNo) => `/my-complaints/${encodeURIComponent(ticketNo)}`;
 
 // The status as a coloured label: green when resolved, highlighted while the team is working on it.
