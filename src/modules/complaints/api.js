@@ -1,28 +1,32 @@
 // Module 3: complaints and ticket tracking. Database calls for tickets from the public live here.
 import { sb, ok, checkPhoto, photoName } from '../../shared/supabase.js';
 
+// Sends the complaint, then its photo: the database only accepts a photo for a complaint that was just sent, so photos
+// follow the hourly limit too (20261228010000_complaint_limits.sql). Returns { ticketNo, photoFailed }; ticketNo is e.g.
+// LRT-2026-0003-K7F2QX. photoFailed is true when the complaint was saved but its photo was not.
 // zoneId is the area chosen on the form (optional); staff filter and count tickets by it (Module 4).
 export async function submitTicket({ category, description, location, zoneId, name, anonymous, file }) {
-  let photoPath = null;
-  if (file) {
-    checkPhoto(file);
-    photoPath = photoName(file);
-    const up = await sb.storage.from('ticket-photos').upload(photoPath, file);
-    if (up.error) throw up.error;
-  }
-  return ok(await sb.rpc('submit_ticket', {
+  if (file) checkPhoto(file);
+  const photoPath = file ? photoName(file) : null;
+  const ticketNo = ok(await sb.rpc('submit_ticket', {
     p_category: category, p_description: description, p_location: location || null,
     p_photo_path: photoPath, p_name: name || null, p_anonymous: !!anonymous,
     ...(zoneId ? { p_zone_id: +zoneId } : {}),
-  })); // returns the ticket number, e.g. LRT-2026-0003-K7F2QX
+  }));
+  if (!file) return { ticketNo, photoFailed: false };
+  // The complaint is already saved here, so a failed upload must not look like a failed complaint.
+  let error;
+  try { ({ error } = await sb.storage.from('ticket-photos').upload(photoPath, file)); } catch (e) { error = e; }
+  if (error) console.error(error);
+  return { ticketNo, photoFailed: !!error };
 }
 
-// submit_ticket refuses a complaint when too many were sent in the last hour (20261228000000_ticket_security.sql).
-// Returns which limit was reached: 'account' (5 an hour for a signed-in account) or 'no_reporter' (30 an hour in total
-// for visitors and complaints sent without a name). Null for any other error.
+// submit_ticket refuses a complaint when too many were sent in the last hour (20261228010000_complaint_limits.sql).
+// Returns which limit was reached: 'account' (5 an hour for a signed-in account), 'visitor' (10 an hour from one internet
+// connection, without a name or account) or 'no_reporter' (100 an hour for all of those together). Null for any other error.
 export function limitReached(err) {
   if (err?.hint !== 'complaint_rate_limit') return null;
-  return err.details === 'account' ? 'account' : 'no_reporter';
+  return ['account', 'visitor'].includes(err.details) ? err.details : 'no_reporter';
 }
 
 // Returns the ticket's status and history, or null when there is no ticket with that number.

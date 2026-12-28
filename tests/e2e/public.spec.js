@@ -187,6 +187,27 @@ test.describe('Module 3: report and track', () => {
     void errors;
   });
 
+  // The database only accepts a photo for a complaint that was just sent (20261228010000_complaint_limits.sql).
+  test('a photo is uploaded after its complaint, under the name the complaint gave (saving is faked)', async ({ page, errors }) => {
+    await fakeWrites(page);
+    const seen = [];
+    page.on('request', (r) => {
+      if (r.method() !== 'POST') return;
+      if (r.url().includes('/rpc/submit_ticket')) seen.push(r.postDataJSON().p_photo_path);
+      if (r.url().includes('/object/ticket-photos/')) seen.push(r.url().split('/').pop());
+    });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
+    await page.getByLabel(/^Photo/).setInputFiles('public/assets/img/advisory-footpath.jpg');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
+    await expect(page.getByText('Your photo could not be uploaded.')).toHaveCount(0);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    expect(seen[1]).toBe(seen[0]);
+    void errors;
+  });
+
   // The hourly limit in submit_ticket (20261228000000_ticket_security.sql), answered the way PostgREST sends a database error.
   test('the report form explains when the hourly complaint limit is reached (faked answer)', async ({ page, errors }) => {
     await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({

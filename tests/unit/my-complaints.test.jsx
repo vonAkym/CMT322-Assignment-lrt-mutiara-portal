@@ -26,6 +26,34 @@ const TICKET = (o = {}) => ({
 
 beforeEach(() => { fake.reset(); fake.user = { id: 'res-1' }; vi.restoreAllMocks(); staffMock.value = { resident: true }; });
 
+describe('sending a complaint', () => {
+  const file = new File(['x'], 'a.png', { type: 'image/png' });
+  const complaint = { category: 'Dust', description: 'Dust on the shop front', location: 'Komtar' };
+
+  // The database only accepts a photo for a complaint that was just sent (20261228010000_complaint_limits.sql).
+  it('sends the complaint first, then its photo under the name the complaint gave', async () => {
+    fake.result = { data: 'LRT-2026-0042-K7F2QX', error: null };
+    expect(await api.submitTicket({ ...complaint, file })).toEqual({ ticketNo: 'LRT-2026-0042-K7F2QX', photoFailed: false });
+    expect(fake.calls.map(([n]) => n)).toEqual(['rpc', 'upload']);
+    const path = fake.calls[0][2].p_photo_path;
+    expect(path).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/);
+    expect(fake.calls[1]).toEqual(['upload', 'ticket-photos', path]);
+  });
+
+  it('uploads no photo when the complaint is refused', async () => {
+    fake.result = { data: null, error: { code: 'P0001', hint: 'complaint_rate_limit', details: 'visitor' } };
+    await expect(api.submitTicket({ ...complaint, file })).rejects.toMatchObject({ details: 'visitor' });
+    expect(fake.calls.some(([n]) => n === 'upload')).toBe(false);
+  });
+
+  it('still gives the ticket number when only the photo fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fake.result = { data: 'LRT-2026-0042-K7F2QX', error: null };
+    vi.spyOn(fake.sb.storage, 'from').mockReturnValue({ upload: async () => ({ error: new Error('offline') }) });
+    expect(await api.submitTicket({ ...complaint, file })).toEqual({ ticketNo: 'LRT-2026-0042-K7F2QX', photoFailed: true });
+  });
+});
+
 describe('database calls', () => {
   it('lists only the signed-in resident\'s tickets, newest first, without the staff-only fields', async () => {
     fake.result = { data: [TICKET()], error: null };
@@ -153,7 +181,7 @@ describe('one complaint', () => {
 describe('Report page for a signed-in resident', () => {
 
   it('says the complaint will appear in My complaints, and links to it after sending', async () => {
-    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0042-K7F2QX');
+    vi.spyOn(api, 'submitTicket').mockResolvedValue({ ticketNo: 'LRT-2026-0042-K7F2QX', photoFailed: false });
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/my-complaints/:no'] });
     expect(screen.getByText('You are signed in, so this complaint will also appear in My complaints.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
@@ -163,7 +191,7 @@ describe('Report page for a signed-in resident', () => {
   });
 
   it('warns that a complaint without a name is not linked to the account', async () => {
-    vi.spyOn(api, 'submitTicket').mockResolvedValue('LRT-2026-0043-P9TZ4C');
+    vi.spyOn(api, 'submitTicket').mockResolvedValue({ ticketNo: 'LRT-2026-0043-P9TZ4C', photoFailed: false });
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
     expect(screen.getByText(/not linked to your account and will not appear in My complaints/)).toBeInTheDocument();
