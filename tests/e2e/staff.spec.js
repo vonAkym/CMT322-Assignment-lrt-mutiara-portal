@@ -100,11 +100,11 @@ test.describe('with a pretend staff account', () => {
     void errors;
   });
 
-  test('a resident signs in to the home page, but staff pages stay closed to them', async ({ page, errors }) => {
+  test('a resident signs in to My complaints, but staff pages stay closed to them', async ({ page, errors }) => {
     await fakeSignIn(page, 'resident');
     await open(page, '/login');
     await signIn(page);
-    await expect(page).toHaveURL(/#\/$/);
+    await expect(page).toHaveURL(/#\/my-complaints$/);
     await expect(header(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
     await page.goto('./#/admin');
     await expect(page.locator('h1')).toHaveText('Sign in');

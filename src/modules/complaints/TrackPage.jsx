@@ -2,11 +2,13 @@
 // the team's replies (Module 4, UC08) and whether it was passed to the government (UC09).
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { STAT, when } from '../../shared/util.js';
 import { trackTicket } from './api.js';
 import PageHero from '../../shared/PageHero.jsx';
+import TicketProgress from './TicketProgress.jsx';
 
 // Address of this page that looks up a ticket straight away, e.g. after submitting a report.
+// Works for both kinds of ticket number: LRT-2026-0003-K7F2QX (new) and LRT-2026-0001 (tickets from before
+// 20261228000000_ticket_security.sql). The database ignores spaces around the number and lower-case letters.
 export const trackUrl = (ticketNo) => `/track?ticket=${encodeURIComponent(ticketNo)}`;
 
 export default function TrackPage() {
@@ -37,7 +39,6 @@ export default function TrackPage() {
     if (s && s !== params.get('ticket')) setParams({ ticket: s }, { replace: true });
     else lookup(s);
   };
-  const i = t ? STAT.indexOf(t.status) : -1;
 
   return (
     <section>
@@ -46,7 +47,7 @@ export default function TrackPage() {
       <div className="row r3">
         <div className="card stack">
           <div><label htmlFor="tq">Ticket number</label>
-            <input id="tq" className="in" placeholder="LRT-2026-0001" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') check(); }} /></div>
+            <input id="tq" className="in" placeholder="LRT-2026-0003-K7F2QX" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') check(); }} /></div>
           <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={check}>Check status</button>
           {err && <p className="err">{err}</p>}
         </div>
@@ -54,22 +55,7 @@ export default function TrackPage() {
           <div className="card" aria-live="polite">
             <h2>{t.ticket_no}</h2>
             <p className="mut">{t.category} · {t.location || 'Not given'}<br />Assigned to: {t.assigned_to || 'Unassigned'}</p>
-            <div style={{ margin: '12px 0' }}>
-              {STAT.map((s, k) => (
-                <div className={`step${k <= i ? ' d' : ''}`} key={s}><i /><span style={k === i ? { fontWeight: 600 } : undefined}>{s}</span></div>
-              ))}
-            </div>
-            {t.escalated && <p className="note">This complaint has been passed to the government officers.</p>}
-            <h3>History</h3>
-            <ol className="thist">
-              {t.history.map((h, k) => (
-                <li key={k} className={h.kind === 'reply' ? 'k-reply' : undefined}>
-                  <b>{h.kind === 'reply' ? 'Reply from the team' : h.kind === 'escalated' ? 'Passed to the government officers' : h.status}</b>
-                  {' '}<span className="mut">· {when(h.at)}</span>
-                  {h.kind === 'reply' && h.note && <span className="hnote">{h.note}</span>}
-                </li>
-              ))}
-            </ol>
+            <TicketProgress t={t} />
           </div>
         )}
       </div>

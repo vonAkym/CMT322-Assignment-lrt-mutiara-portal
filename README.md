@@ -81,7 +81,7 @@ sequenceDiagram
     participant P as Portal
     actor S as Staff
     R->>P: Submit complaint (category, description, photo)
-    P-->>R: Ticket number, e.g. LRT-2026-0003
+    P-->>R: Ticket number, e.g. LRT-2026-0003-K7F2QX
     P->>S: Ticket appears on dashboard
     S->>P: Set priority and assignee
     S->>P: Update status
@@ -136,10 +136,13 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 
 - **Passwords** are hashed and checked by Supabase Auth. The site never stores them.
 - **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Only admins can change the name or role on an account. Visitors reach tickets only through two database functions, one to submit and one to track.
+- **Ticket numbers are hard to guess.** Anyone with a ticket number can see its status, so each new number ends in 6 random characters from a secure random source (for example `LRT-2026-0003-K7F2QX`), not only a number that counts up. Tickets from before keep their numbers.
+- **Complaint limit:** the database accepts at most 5 complaints an hour from each signed-in account, 10 an hour from each internet connection without an account or a name, and 100 an hour from all of those together, even when many arrive at the same moment. A photo is only accepted for a complaint that was just sent, so photos follow the same limit. To count visitors, the database keeps their internet address with the hour, but not which complaint they sent, and deletes it when the next complaint arrives in a later hour. The Report form explains when the limit is reached and keeps what was typed.
 - **Input checks** run in the form and again in the database (allowed values, text length, dates, photo type and size).
 - **Script injection:** React escapes text by default, and map marker names are shown as plain text.
 - **Sessions** end on sign-out, and staff and residents are signed out after 15 minutes without activity.
 - **HTTPS** is used for the site and every call to Supabase.
+- **Content-Security-Policy:** the built site only runs its own scripts (no inline scripts, no `eval`) and only connects to Supabase (https and wss), Google Fonts, OpenStreetMap map tiles and its Nominatim place search. Pictures may also be `data:` (QR codes) and `blob:` (photo previews). The policy is in `csp.js` and `npm run build` adds it to `index.html`; `npm run dev` runs without it.
 
 ### Web engineering principles applied
 
@@ -180,6 +183,7 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 ```text
 .
 ├── index.html              starts the React app (Vite entry page)
+├── csp.js                  Content-Security-Policy, added to the built page by vite.config.js
 ├── src/
 │   ├── main.jsx            starts React
 │   ├── App.jsx             puts every module's pages inside the shared layout

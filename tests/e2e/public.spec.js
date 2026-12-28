@@ -1,5 +1,5 @@
 // What a resident does on the site, from start to finish. Saving is answered with fake replies (see helpers.js).
-import { test, expect, open, fakeWrites } from './helpers.js';
+import { test, expect, open, overflows, fakeWrites, allow } from './helpers.js';
 
 const isPhone = (page) => page.viewportSize().width < 600;
 // On a phone the menu links are inside the ☰ menu.
@@ -128,40 +128,104 @@ test.describe('Module 3: report and track', () => {
     await expect(page.getByText('Please describe the issue (at least 5 characters).')).toBeVisible();
   });
 
+  // New ticket numbers end in 6 random characters (20261228000000_ticket_security.sql).
   test('a complaint gets a ticket number, which opens tracking (saving is faked)', async ({ page, errors }) => {
     await fakeWrites(page, {
-      ticketNo: 'LRT-2099-0001',
-      track: { ticket_no: 'LRT-2099-0001', category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
+      ticketNo: 'LRT-2099-0001-K7F2QX',
+      track: { ticket_no: 'LRT-2099-0001-K7F2QX', category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
     });
     await open(page, '/report');
     await page.getByLabel('Category').selectOption('Noise');
     await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
     await page.getByLabel('Location').fill('Komtar');
     await page.getByRole('button', { name: 'Submit complaint' }).click();
-    await expect(page.getByText('LRT-2099-0001')).toBeVisible();
+    await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
+    expect(await overflows(page), 'the longer number fits the screen').toBe(false);
     await page.getByRole('button', { name: 'Track this ticket' }).click();
-    await expect(page).toHaveURL(/#\/track\?ticket=LRT-2099-0001/);
-    await expect(page.getByRole('heading', { name: 'LRT-2099-0001' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/track\?ticket=LRT-2099-0001-K7F2QX$/);
+    await expect(page.getByRole('heading', { name: 'LRT-2099-0001-K7F2QX' })).toBeVisible();
     await expect(page.getByText('Assigned to: Unassigned')).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    void errors;
+  });
+
+  test('a ticket number typed by hand opens tracking, new or old format (faked answer)', async ({ page, errors }) => {
+    const found = (no) => ({ ticket_no: no, category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] });
+    const asked = [];
+    await page.route('**/rest/v1/rpc/track_ticket', (r) => {
+      const no = r.request().postDataJSON().p_ticket_no;
+      asked.push(no);
+      return r.fulfill({ json: found(no.trim().toUpperCase()) }); // the database ignores spaces and case too
+    });
+    await open(page, '/track');
+    await expect(page.getByLabel('Ticket number')).toHaveAttribute('placeholder', 'LRT-2026-0003-K7F2QX');
+    for (const [typed, shown] of [['lrt-2099-0003-k7f2qx', 'LRT-2099-0003-K7F2QX'], ['LRT-2026-0001', 'LRT-2026-0001']]) {
+      await page.getByLabel('Ticket number').fill(typed);
+      await page.getByRole('button', { name: 'Check status' }).click();
+      await expect(page.getByRole('heading', { name: shown, exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/track\\?ticket=${typed}$`));
+    }
+    expect(asked).toEqual(['lrt-2099-0003-k7f2qx', 'LRT-2026-0001']);
     void errors;
   });
 
   test('a complaint also gets a QR code; its address opens the ticket status (saving is faked)', async ({ page, errors }) => {
     await fakeWrites(page, {
-      ticketNo: 'LRT-2099-0002',
-      track: { ticket_no: 'LRT-2099-0002', category: 'Dust', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
+      ticketNo: 'LRT-2099-0002-H3MW9P',
+      track: { ticket_no: 'LRT-2099-0002-H3MW9P', category: 'Dust', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: new Date().toISOString() }] },
     });
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Dust on the shop front');
     await page.getByRole('button', { name: 'Submit complaint' }).click();
-    const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002/ });
+    const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002-H3MW9P\./ });
     await expect(qr).toBeVisible();
     expect(await qr.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await expect(page.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', 'LRT-2099-0002.png');
+    await expect(page.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', 'LRT-2099-0002-H3MW9P.png');
     // The address the QR code holds (trackLink), opened as a phone would after scanning it.
-    await page.goto(`./#/track?ticket=LRT-2099-0002`);
-    await expect(page.getByRole('heading', { name: 'LRT-2099-0002' })).toBeVisible();
+    await page.goto(`./#/track?ticket=LRT-2099-0002-H3MW9P`);
+    await expect(page.getByRole('heading', { name: 'LRT-2099-0002-H3MW9P' })).toBeVisible();
     void errors;
+  });
+
+  // The database only accepts a photo for a complaint that was just sent (20261228010000_complaint_limits.sql).
+  test('a photo is uploaded after its complaint, under the name the complaint gave (saving is faked)', async ({ page, errors }) => {
+    await fakeWrites(page);
+    const seen = [];
+    page.on('request', (r) => {
+      if (r.method() !== 'POST') return;
+      if (r.url().includes('/rpc/submit_ticket')) seen.push(r.postDataJSON().p_photo_path);
+      if (r.url().includes('/object/ticket-photos/')) seen.push(r.url().split('/').pop());
+    });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
+    await page.getByLabel(/^Photo/).setInputFiles('public/assets/img/advisory-footpath.jpg');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
+    await expect(page.getByText('Your photo could not be uploaded.')).toHaveCount(0);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    expect(seen[1]).toBe(seen[0]);
+    void errors;
+  });
+
+  // The hourly limit in submit_ticket (20261228000000_ticket_security.sql), answered the way PostgREST sends a database error.
+  test('the report form explains when the hourly complaint limit is reached (faked answer)', async ({ page, errors }) => {
+    await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({
+      status: 400,
+      json: { code: 'P0001', details: 'no_reporter', hint: 'complaint_rate_limit', message: 'Too many complaints have been sent without an account in the last hour. Please try again later.' },
+    }));
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
+    await page.getByLabel('Location').fill('Komtar');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('A lot of complaints have been sent without an account in the last hour.');
+    await expect(alert).toContainText('sign in and send it with your name');
+    await expect(page.getByLabel('Describe the issue')).toHaveValue('Piling after 10 pm every night');
+    await expect(page.getByLabel('Location')).toHaveValue('Komtar');
+    await expect(page.getByText('Your ticket number', { exact: true })).toHaveCount(0);
+    expect(await overflows(page)).toBe(false);
+    allow(errors, /status of 400/); // the browser always logs a refused request; the page itself logs nothing
   });
 
   test('tracking shows the team’s reply and that the complaint went to the government (faked answer)', async ({ page, errors }) => {
@@ -185,9 +249,14 @@ test.describe('Module 3: report and track', () => {
 
   test('tracking an unknown ticket says so (real database)', async ({ page, errors }) => {
     await open(page, '/track');
-    await page.getByLabel('Ticket number').fill('LRT-1900-9999');
-    await page.getByRole('button', { name: 'Check status' }).click();
-    await expect(page.getByText('No ticket found with that number.')).toBeVisible();
+    for (const no of ['LRT-1900-9999-AAAAAA', 'LRT-1900-9999']) { // new and old format
+      await page.getByLabel('Ticket number').fill(no);
+      const answered = page.waitForResponse('**/rest/v1/rpc/track_ticket');
+      await page.getByRole('button', { name: 'Check status' }).click();
+      expect((await answered).ok()).toBe(true);
+      await expect(page).toHaveURL(new RegExp(`ticket=${no}$`));
+      await expect(page.getByText('No ticket found with that number.')).toBeVisible();
+    }
     void errors;
   });
 });

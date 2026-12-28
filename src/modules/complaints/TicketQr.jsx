@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { trackUrl } from './TrackPage.jsx';
 
-// The full address of the tracking page for a ticket, e.g. https://site/repo/#/track?ticket=LRT-2026-0001.
+// The full address of the tracking page for a ticket, e.g. https://site/repo/#/track?ticket=LRT-2026-0003-K7F2QX.
 // The site uses addresses after a # (HashRouter), so the page part goes after the current page's address.
 export const trackLink = (ticketNo) =>
   `${window.location.origin}${window.location.pathname}#${trackUrl(ticketNo)}`;

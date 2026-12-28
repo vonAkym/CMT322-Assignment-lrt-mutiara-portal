@@ -38,20 +38,24 @@ Free projects pause after about 7 days with no activity. Open the project or the
 7. New query again. Paste `supabase/migrations/20261114000000_staff_own_tickets.sql` (Module 4: staff see only the tickets given to them) and click **Run**.
 8. New query again. Paste `supabase/migrations/20261226000000_ticket_due_dates.sql` (Module 4: due dates on tickets) and click **Run**.
 9. New query again. Paste `supabase/migrations/20261226010000_names_by_admin_only.sql` (Module 4: only admins change account names) and click **Run**.
-10. New query again. Paste `supabase/seed.sql` and click **Run**.
-11. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
-12. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
-13. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
+10. New query again. Paste `supabase/migrations/20261228000000_ticket_security.sql` (ticket numbers and complaint limit) and click **Run**.
+11. New query again. Paste `supabase/migrations/20261228010000_complaint_limits.sql` (photos and visitors follow the complaint limit) and click **Run**. On a project whose site is already live, put the newest site live first: an older one cannot send photos after this step.
+12. New query again. Paste `supabase/seed.sql` and click **Run**.
+13. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
+14. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
+15. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
 
-**Already set up before the advisories migration?** Run only steps 3 to 9 and 11.
-**Already set up before the replies migration?** Run only steps 4 to 9.
-**Already set up before the roles migration?** Run only steps 5 to 9. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
-**Already set up before the advisory location migration?** Run only steps 6 to 9. Until it runs, the site still works without map pins
+**Already set up before the advisories migration?** Run only steps 3 to 11 and 13.
+**Already set up before the replies migration?** Run only steps 4 to 11.
+**Already set up before the roles migration?** Run only steps 5 to 11. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
+**Already set up before the advisory location migration?** Run only steps 6 to 11. Until it runs, the site still works without map pins
 (saving a pin says the database needs the update), but each page logs one refused request in the browser console,
 so `npm run test:e2e` fails until it has been run.
-**Already set up before the staff tickets migration?** Run only steps 7 to 9. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
-**Already set up before the due dates migration?** Run only steps 8 and 9. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
-**Already set up before the names migration?** Run only step 9. Until it runs, a staff member could take a colleague's name through the API and open that person's tickets.
+**Already set up before the staff tickets migration?** Run only steps 7 to 11. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
+**Already set up before the due dates migration?** Run only steps 8 to 11. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
+**Already set up before the names migration?** Run only steps 9 to 11. Until step 9 runs, a staff member could take a colleague's name through the API and open that person's tickets.
+**Already set up before the ticket security migration?** Run only steps 10 and 11. Until step 10 runs, new tickets still get the old, easy-to-guess numbers (LRT-2026-0001, LRT-2026-0002, ...) and there is no limit on how many complaints can be sent. Tickets that already exist keep their numbers either way, and the site works with both kinds. After it runs, each signed-in account can send 5 complaints an hour, and visitors and complaints sent without a name 30 an hour in total; the Report form explains when the limit is reached.
+**Already set up before the complaint limits migration?** Put the newest site live, then run only step 11. Until it runs, photos can be uploaded without sending a complaint, and one visitor can use up the 30 complaints an hour that all visitors share. After it runs, each internet connection can send 10 complaints an hour without an account (100 for all of them together).
 
 After step 5, each staff role can do only its own part with tickets: **Admin** everything (priority, assignment, due dates, escalation, staff roles); **Construction Team** the status of, and replies to, tickets given to the Construction Team or to them by name; **Government Officer** the same for escalated tickets and tickets given to the Government Officers or to them by name. Admins see every ticket; the Construction Team and Government Officers only see the tickets given to them (step 7), and the dashboard figures count only those.
 
@@ -74,6 +78,8 @@ Opening `index.html` by double-click or with Live Server will not work: the Reac
 
 Pushing to `main` starts the workflow in `.github/workflows/deploy.yml`, which runs `npm run build` and publishes the `dist/` folder to GitHub Pages. One-time setup: on GitHub, open **Settings, Pages** and set **Source** to **GitHub Actions**. Progress shows under the repository's **Actions** tab. To check a build yourself, run `npm run build`, then `npm run preview`.
 
+The built site has a Content-Security-Policy (`csp.js`), so the browser blocks anything it does not list. If you add an outside service (another map, font, image host or API), add its address to the right line in `csp.js`, or the browser will refuse to load it. `npm run dev` has no policy, so check with `npm run build`, then `npm run preview`: anything blocked shows in the Console (F12) as an error naming the Content Security Policy. `tests/e2e/csp.spec.js` checks the same.
+
 ### Previewing the deployment branch
 
 The `deployment` branch is published at <https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/preview/>. Pushing or merging to `deployment` updates it after a few minutes, and the live site keeps showing `main`. If the preview address gives a 404, its build failed: look at the "Build the preview" step under **Actions**.
@@ -94,7 +100,7 @@ Use `'construction'` or `'government'` instead of `'admin'` for the other staff 
 
 3. On the site, click **Sign in** and use that email and password. You land on the admin dashboard, and the header shows **Manage advisories** and **Admin**. You stay signed in on that browser until you click **Sign out**.
 
-Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on the home page, and the Row Level Security rules only let them read the tickets they reported themselves. Any other role (such as `business`) is refused at sign-in.
+Only staff roles can read every ticket they are given, change ticket status and post updates. Residents (the default role, `resident`) can sign in too: they land on **My complaints**, which lists the complaints they reported while signed in (not the ones sent without a name), and the Row Level Security rules only let them read those tickets. Any other role (such as `business`) is refused at sign-in.
 
 ### Resident accounts
 
@@ -119,7 +125,7 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | --- | --- | --- | --- | --- |
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
-| 3. Complaints | `complaints/` | Report, Feedback | `submitTicket()`, `trackTicket()` | Done |
+| 3. Complaints | `complaints/` | Report (with a QR code for the new ticket), Feedback, My complaints and one complaint's page (signed-in residents) | `submitTicket()`, `trackTicket()`, `listMyTickets()`, `getMyTicket()` | Done |
 | 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.

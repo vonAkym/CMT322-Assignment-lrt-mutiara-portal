@@ -86,6 +86,27 @@ describe('staff pages are protected', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('That page is for staff only. You are signed in with a resident account');
   });
+  it('sends a visitor from My complaints to the sign-in page', async () => {
+    await openApp('#/my-complaints');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/login');
+  });
+  it('does not let staff into My complaints, and says why', async () => {
+    await openApp('#/my-complaints', { signedInAs: ADMIN });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('That page is for residents only.');
+  });
+  it('brings a resident back to the complaint they asked for after signing in', async () => {
+    adminApi.signIn.mockResolvedValue({ user: { id: 'u2' }, session: {} });
+    const user = userEvent.setup();
+    await openApp('#/my-complaints/LRT-2026-0007');
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' });
+    adminApi.myProfile.mockResolvedValue(RESIDENT);
+    await user.type(screen.getByLabelText('Email'), 'resident@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(submitBtn());
+    await waitFor(() => expect(window.location.hash).toBe('#/my-complaints/LRT-2026-0007'));
+  });
   it('sends unknown addresses to the home page', async () => {
     await openApp('#/no-such-page');
     expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
@@ -145,18 +166,18 @@ describe('sign-in form (UC01)', () => {
     expect(window.location.hash).toBe('#/manage');
   });
 
-  it('signs a resident in and takes them to the home page, with the public menu and Sign out', async () => {
+  it('signs a resident in and takes them to My complaints, with My complaints in the menu and Sign out', async () => {
     adminApi.signIn.mockResolvedValue({ user: { id: 'u2' }, session: {} });
     const user = await openApp('#/login');
     adminApi.myProfile.mockResolvedValue(RESIDENT);
     await user.type(await screen.findByLabelText('Email'), 'resident@example.com');
     await user.type(screen.getByLabelText('Password'), 'secret');
     await user.click(submitBtn());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'My complaints' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/my-complaints');
     expect(adminApi.signOut).not.toHaveBeenCalled();
     const nav = within(header()).getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Advisories', 'Schedule', 'Map', 'Report', 'Feedback']);
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Advisories', 'Schedule', 'Map', 'Report', 'Feedback', 'My complaints']);
     expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
@@ -168,7 +189,7 @@ describe('sign-in form (UC01)', () => {
     await user.type(screen.getByLabelText('Email'), 'resident@example.com');
     await user.type(screen.getByLabelText('Password'), 'secret');
     await user.click(submitBtn());
-    await waitFor(() => expect(window.location.hash).toBe('#/'));
+    await waitFor(() => expect(window.location.hash).toBe('#/my-complaints'));
   });
 
   it('refuses an account with a role the site has no pages for, and signs it out again', async () => {
@@ -182,9 +203,9 @@ describe('sign-in form (UC01)', () => {
     expect(adminApi.signOut).toHaveBeenCalled();
   });
 
-  it('sends residents who are already signed in to the home page', async () => {
+  it('sends residents who are already signed in to My complaints', async () => {
     await openApp('#/login', { signedInAs: RESIDENT });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My complaints' })).toBeInTheDocument();
   });
 
   it('links to the resident sign-up page', async () => {
@@ -326,7 +347,7 @@ describe('resident sign-up', () => {
     adminApi.myProfile.mockResolvedValue(RESIDENT);
     await fill(user);
     await user.click(createBtn());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Know the works before you go' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My complaints' })).toBeInTheDocument();
     expect(within(header()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
