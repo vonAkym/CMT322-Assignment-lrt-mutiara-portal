@@ -10,6 +10,8 @@ import { myComplaintUrl } from './MyComplaintsPage.jsx';
 import { useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 
+// The longest location and name the database accepts (20261228010000_complaint_limits.sql).
+const LOCATION_MAX = 200, NAME_MAX = 100;
 const CATEGORIES = ['Noise', 'Dust', 'Road damage', 'Safety hazard', 'Blocked access', 'Other'];
 
 // What to say when the database refuses a complaint because of the hourly limit (see limitReached in api.js).
@@ -23,7 +25,10 @@ export function limitMessage(limit, { resident, anonymous }) {
     : resident
       ? 'Please try again later.'
       : 'Please try again later, or sign in and send it with your name.';
-  return `A lot of complaints have been sent without an account in the last hour. ${tip} What you wrote is still in the form.`;
+  const why = limit === 'visitor'
+    ? 'Too many complaints have been sent from your internet connection this hour.'
+    : 'A lot of complaints have been sent without an account in the last hour.';
+  return `${why} ${tip} What you wrote is still in the form.`;
 }
 
 // Address of this page with the location already filled in, e.g. from the map or an advisory.
@@ -33,19 +38,20 @@ export default function ReportPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const fileRef = useRef(null);
-  const blank = { category: CATEGORIES[0], description: '', location: params.get('location') || '', zoneId: '', name: '', anonymous: false };
+  const blank = { category: CATEGORIES[0], description: '', location: (params.get('location') || '').slice(0, LOCATION_MAX), zoneId: '', name: '', anonymous: false };
   const [v, setV] = useState(blank);
   const [descErr, setDescErr] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
   const [sending, setSending] = useState(false);
   const [limitMsg, setLimitMsg] = useState(''); // the hourly complaint limit was reached
   const [ticket, setTicket] = useState('');
+  const [photoLost, setPhotoLost] = useState(false); // the complaint was saved, but its photo was not
   const [linked, setLinked] = useState(false); // the new ticket is in My complaints (sent by a resident, with a name)
   // Signed-in residents' complaints go to My complaints, unless sent without a name.
   const resident = !!useStaff()?.resident;
 
   // Opening the page again from another marker or advisory fills in the new location.
-  useEffect(() => { setV((x) => ({ ...x, location: params.get('location') || '' })); }, [params]);
+  useEffect(() => { setV((x) => ({ ...x, location: (params.get('location') || '').slice(0, LOCATION_MAX) })); }, [params]);
 
   const field = (k) => ({ value: v[k], onChange: (e) => setV({ ...v, [k]: e.target.value }) });
 
@@ -60,7 +66,9 @@ export default function ReportPage() {
     if (!ok) return;
     setSending(true);
     try {
-      setTicket(await submitTicket({ ...v, description: d, file }));
+      const sent = await submitTicket({ ...v, description: d, file });
+      setTicket(sent.ticketNo);
+      setPhotoLost(sent.photoFailed);
       setLinked(resident && !v.anonymous);
       setV({ ...blank, location: '' });
       fileRef.current.value = '';
@@ -83,11 +91,11 @@ export default function ReportPage() {
           <div><label htmlFor="rc">Category</label><select id="rc" className="in" {...field('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></div>
           <div><label htmlFor="rd">Describe the issue</label><textarea id="rd" className="in" rows={4} maxLength={2000} placeholder="What happened and when?" {...field('description')} />
             {descErr && <p className="err">Please describe the issue (at least 5 characters).</p>}</div>
-          <div><label htmlFor="rl">Location</label><input id="rl" className="in" placeholder="Street or landmark" {...field('location')} /></div>
+          <div><label htmlFor="rl">Location</label><input id="rl" className="in" maxLength={LOCATION_MAX} placeholder="Street or landmark" {...field('location')} /></div>
           <div><label htmlFor="rz">Area (optional)</label><ZoneSelect id="rz" all="Not sure" value={v.zoneId} onChange={(z) => setV({ ...v, zoneId: z })} /></div>
           <div><label htmlFor="rp">Photo (JPG or PNG, up to 5 MB)</label><input id="rp" ref={fileRef} type="file" accept="image/jpeg,image/png" className="in" />
             {photoErr && <p className="err">{photoErr}</p>}</div>
-          <div><label htmlFor="rn">Your name (optional)</label><input id="rn" className="in" {...field('name')} /></div>
+          <div><label htmlFor="rn">Your name (optional)</label><input id="rn" className="in" maxLength={NAME_MAX} {...field('name')} /></div>
           <label style={{ fontWeight: 400 }}><input type="checkbox" checked={v.anonymous} onChange={(e) => setV({ ...v, anonymous: e.target.checked })} /> Submit without my name</label>
           {resident && (
             <p className="mut small" role="note">
@@ -106,6 +114,7 @@ export default function ReportPage() {
               <b>Your ticket number</b>
               <div style={{ fontSize: 24, fontWeight: 600 }}>{ticket}</div>
               <p>Keep it to track your complaint.</p>
+              {photoLost && <p><b>Your photo could not be uploaded.</b> The team has your complaint, but without the photo.</p>}
               <TicketQr ticketNo={ticket} />
               <button className="btn s" type="button" style={{ marginTop: 10 }} onClick={() => navigate(trackUrl(ticket))}>Track this ticket</button>
               {linked && <p style={{ marginTop: 10 }}>It is also saved in <Link to={myComplaintUrl(ticket)}>My complaints</Link>.</p>}

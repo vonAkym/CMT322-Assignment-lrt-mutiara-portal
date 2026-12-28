@@ -15,6 +15,9 @@ const { default: TrackPage } = await import('../../src/modules/complaints/TrackP
 
 beforeEach(() => { vi.clearAllMocks(); });
 
+// What submitTicket answers when the complaint is saved.
+const sent = (ticketNo, photoFailed = false) => ({ ticketNo, photoFailed });
+
 const photo = (name, type, size = 2000) => {
   const f = new File(['x'], name, { type });
   Object.defineProperty(f, 'size', { value: size });
@@ -54,7 +57,7 @@ describe('Report a complaint', () => {
   });
 
   it('sends the complaint, shows the ticket number and clears the form', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX'));
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.selectOptions(screen.getByLabelText('Category'), 'Dust');
     await user.type(screen.getByLabelText('Describe the issue'), '  Dust all over the shop front  ');
@@ -69,7 +72,7 @@ describe('Report a complaint', () => {
   });
 
   it('opens tracking for the new ticket', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX'));
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
@@ -78,7 +81,7 @@ describe('Report a complaint', () => {
   });
 
   it('shows a QR code that opens the status of the new ticket, and lets the resident download it', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
@@ -92,6 +95,23 @@ describe('Report a complaint', () => {
   it('points the QR code at the tracking page for that ticket', async () => {
     const { trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
     expect(trackLink('LRT-2026-0042-K7F2QX')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042-K7F2QX`);
+  });
+
+  it('says so when the complaint is saved but the photo is not', async () => {
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX', true));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.upload(screen.getByLabelText(/^Photo/), photo('a.jpg', 'image/jpeg'));
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('Your photo could not be uploaded.')).toBeInTheDocument();
+    expect(screen.getByText('LRT-2026-0042-K7F2QX')).toBeInTheDocument();
+  });
+
+  it('keeps the location and name within the lengths the database accepts', () => {
+    renderPage(<ReportPage />, { path: '/report', at: `/report?location=${'x'.repeat(300)}` });
+    expect(screen.getByLabelText('Location')).toHaveValue('x'.repeat(200));
+    expect(screen.getByLabelText('Location')).toHaveAttribute('maxlength', '200');
+    expect(screen.getByLabelText('Your name (optional)')).toHaveAttribute('maxlength', '100');
   });
 
   it('says so when sending fails', async () => {
@@ -180,7 +200,7 @@ describe('Feedback: replies and escalation from staff (Module 4, UC08 and UC09)'
 
 describe('Report: area (for the Module 4 zone figures)', () => {
   it('sends the chosen area, and none when “Not sure”', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0050-H3MW9P');
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0050-H3MW9P'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
     await screen.findByRole('option', { name: 'Jelutong' });
@@ -192,13 +212,14 @@ describe('Report: area (for the Module 4 zone figures)', () => {
   });
 });
 
-// The hourly complaint limit (20261228000000_ticket_security.sql). Errors are shaped like Supabase's: PostgREST sends the
+// The hourly complaint limit (20261228010000_complaint_limits.sql). Errors are shaped like Supabase's: PostgREST sends the
 // database error's message, details, hint and code.
 describe('Report: the hourly complaint limit', () => {
   const refused = (details) => ({ code: 'P0001', details, hint: 'complaint_rate_limit', message: 'refused by the database' });
 
-  it('limitReached tells the two limits apart and ignores other errors', () => {
+  it('limitReached tells the limits apart and ignores other errors', () => {
     expect(api.limitReached(refused('account'))).toBe('account');
+    expect(api.limitReached(refused('visitor'))).toBe('visitor');
     expect(api.limitReached(refused('no_reporter'))).toBe('no_reporter');
     expect(api.limitReached({ code: 'P0001', message: 'other', hint: null, details: null })).toBeNull();
     expect(api.limitReached(new Error('Failed to fetch'))).toBeNull();
@@ -233,6 +254,16 @@ describe('Report: the hourly complaint limit', () => {
     expect(screen.getByLabelText('Describe the issue')).toHaveValue('Dust on the shop front');
   });
 
+  it('tells a visitor when their own connection reached its limit', async () => {
+    api.submitTicket.mockRejectedValue(refused('visitor'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Too many complaints have been sent from your internet connection this hour.');
+    expect(alert).toHaveTextContent('sign in and send it with your name');
+  });
+
   it('suggests sending with their name to a resident who ticked “Submit without my name”', async () => {
     const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
     expect(limitMessage('no_reporter', { resident: true, anonymous: true })).toContain('untick “Submit without my name”');
@@ -240,7 +271,7 @@ describe('Report: the hourly complaint limit', () => {
   });
 
   it('removes the message when the complaint is then sent', async () => {
-    api.submitTicket.mockRejectedValueOnce(refused('no_reporter')).mockResolvedValueOnce('LRT-2026-0044-PQ7RTW');
+    api.submitTicket.mockRejectedValueOnce(refused('no_reporter')).mockResolvedValueOnce(sent('LRT-2026-0044-PQ7RTW'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
