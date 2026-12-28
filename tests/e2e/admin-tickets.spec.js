@@ -1,11 +1,12 @@
 // Module 4 ticket screens in a real browser: dashboard list, filters, quick changes, and the ticket page.
 // Uses a pretend staff account and a pretend tickets table (helpers.js), so nothing real is changed.
+// Ticket 3 has a new-format number (20261228000000_ticket_security.sql); the others are from before.
 import { test, expect, fakeSignIn, fakeTickets } from './helpers.js';
 
 const TICKETS = [
   { id: 1, ticket_no: 'LRT-2026-0001', category: 'Noise', description: 'Piling after 10 pm', location: 'Komtar', photo_path: null, reporter_name: 'Ali', is_anonymous: false, status: 'Submitted', priority: 'Medium', assigned_to: null, created_at: '2026-11-01T02:00:00Z' },
   { id: 2, ticket_no: 'LRT-2026-0002', category: 'Dust', description: 'Dust on parked cars', location: 'Jalan Sample', photo_path: null, reporter_name: null, is_anonymous: true, status: 'In progress', priority: 'High', assigned_to: 'Construction Team', created_at: '2026-11-03T02:00:00Z' },
-  { id: 3, ticket_no: 'LRT-2026-0003', category: 'Blocked access', description: 'Shop entrance blocked by barriers', location: 'Lebuh Chulia', photo_path: null, reporter_name: 'Mei Ling', is_anonymous: false, status: 'Resolved', priority: 'Low', assigned_to: 'Ravi', created_at: '2026-11-02T02:00:00Z' },
+  { id: 3, ticket_no: 'LRT-2026-0003-K7F2QX', category: 'Blocked access', description: 'Shop entrance blocked by barriers', location: 'Lebuh Chulia', photo_path: null, reporter_name: 'Mei Ling', is_anonymous: false, status: 'Resolved', priority: 'Low', assigned_to: 'Ravi', created_at: '2026-11-02T02:00:00Z' },
 ];
 
 let saved;
@@ -40,7 +41,7 @@ test('filters narrow the list, live in the address and survive a refresh', async
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await page.getByLabel('Search').fill('chulia');
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText('LRT-2026-0003');
+  await expect(rows(page).first()).toContainText('LRT-2026-0003-K7F2QX');
   void errors;
 });
 
@@ -115,6 +116,19 @@ test('an anonymous ticket says so', async ({ page }) => {
 test('an unknown ticket number says so', async ({ page }) => {
   await page.goto('./#/admin/tickets/LRT-1900-0000');
   await expect(page.locator('h1')).toHaveText('No ticket LRT-1900-0000');
+});
+
+test('a new-format ticket number opens its page, found by search, and fits the screen', async ({ page, errors }) => {
+  await page.getByLabel('Search').fill('k7f2qx');
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('link', { name: 'LRT-2026-0003-K7F2QX' }).click();
+  await expect(page).toHaveURL(/#\/admin\/tickets\/LRT-2026-0003-K7F2QX$/);
+  await expect(page.locator('h1')).toHaveText('LRT-2026-0003-K7F2QX');
+  await expect(page.getByText('Shop entrance blocked by barriers')).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
+  await page.reload(); // opened straight from the address, e.g. a shared link
+  await expect(page.locator('h1')).toHaveText('LRT-2026-0003-K7F2QX');
+  void errors;
 });
 
 test('the ticket page and dashboard fit the screen', async ({ page }) => {

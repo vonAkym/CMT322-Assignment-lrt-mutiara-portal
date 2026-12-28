@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderPage } from './helpers/render.jsx';
 
-vi.mock('../../src/modules/complaints/api.js', () => ({ submitTicket: vi.fn(), trackTicket: vi.fn() }));
+// The real limitReached is kept: it only reads the error, and the tests below check the page uses it.
+vi.mock('../../src/modules/complaints/api.js', async (orig) => ({ ...(await orig()), submitTicket: vi.fn(), trackTicket: vi.fn() }));
 vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { SAMPLE_ZONES } = await import('./helpers/render.jsx');
   return { ...(await orig()), listZones: async () => SAMPLE_ZONES };
@@ -53,14 +54,14 @@ describe('Report a complaint', () => {
   });
 
   it('sends the complaint, shows the ticket number and clears the form', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.selectOptions(screen.getByLabelText('Category'), 'Dust');
     await user.type(screen.getByLabelText('Describe the issue'), '  Dust all over the shop front  ');
     await user.type(screen.getByLabelText('Location'), 'Jalan Sample');
     await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
-    expect(await screen.findByText('LRT-2026-0042')).toBeInTheDocument();
+    expect(await screen.findByText('LRT-2026-0042-K7F2QX')).toBeInTheDocument();
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({
       category: 'Dust', description: 'Dust all over the shop front', location: 'Jalan Sample', anonymous: true, file: undefined,
     }));
@@ -68,29 +69,29 @@ describe('Report a complaint', () => {
   });
 
   it('opens tracking for the new ticket', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await user.click(await screen.findByRole('button', { name: 'Track this ticket' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042');
+    expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042-K7F2QX');
   });
 
   it('shows a QR code that opens the status of the new ticket, and lets the resident download it', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0042');
+    api.submitTicket.mockResolvedValue('LRT-2026-0042-K7F2QX');
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
-    const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042/ });
+    const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042-K7F2QX/ });
     expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
     const dl = screen.getByRole('link', { name: 'Download QR code' });
-    expect(dl).toHaveAttribute('download', 'LRT-2026-0042.png');
+    expect(dl).toHaveAttribute('download', 'LRT-2026-0042-K7F2QX.png');
     expect(dl).toHaveAttribute('href', img.getAttribute('src'));
   });
 
   it('points the QR code at the tracking page for that ticket', async () => {
     const { trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
-    expect(trackLink('LRT-2026-0042')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042`);
+    expect(trackLink('LRT-2026-0042-K7F2QX')).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=LRT-2026-0042-K7F2QX`);
   });
 
   it('says so when sending fails', async () => {
@@ -179,14 +180,131 @@ describe('Feedback: replies and escalation from staff (Module 4, UC08 and UC09)'
 
 describe('Report: area (for the Module 4 zone figures)', () => {
   it('sends the chosen area, and none when “Not sure”', async () => {
-    api.submitTicket.mockResolvedValue('LRT-2026-0050');
+    api.submitTicket.mockResolvedValue('LRT-2026-0050-H3MW9P');
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
     await screen.findByRole('option', { name: 'Jelutong' });
     await user.selectOptions(screen.getByLabelText('Area (optional)'), 'Jelutong');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ zoneId: '2' }));
-    expect(await screen.findByText('LRT-2026-0050')).toBeInTheDocument();
+    expect(await screen.findByText('LRT-2026-0050-H3MW9P')).toBeInTheDocument();
     expect(screen.getByLabelText('Area (optional)')).toHaveValue('');
+  });
+});
+
+// The hourly complaint limit (20261228000000_ticket_security.sql). Errors are shaped like Supabase's: PostgREST sends the
+// database error's message, details, hint and code.
+describe('Report: the hourly complaint limit', () => {
+  const refused = (details) => ({ code: 'P0001', details, hint: 'complaint_rate_limit', message: 'refused by the database' });
+
+  it('limitReached tells the two limits apart and ignores other errors', () => {
+    expect(api.limitReached(refused('account'))).toBe('account');
+    expect(api.limitReached(refused('no_reporter'))).toBe('no_reporter');
+    expect(api.limitReached({ code: 'P0001', message: 'other', hint: null, details: null })).toBeNull();
+    expect(api.limitReached(new Error('Failed to fetch'))).toBeNull();
+    expect(api.limitReached(undefined)).toBeNull();
+  });
+
+  it('explains the shared limit to a visitor, keeps what they wrote and logs no error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.submitTicket.mockRejectedValue(refused('no_reporter'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await user.type(screen.getByLabelText('Location'), 'Komtar');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('A lot of complaints have been sent without an account in the last hour.');
+    expect(alert).toHaveTextContent('sign in and send it with your name');
+    expect(alert).not.toHaveTextContent('refused by the database');
+    expect(screen.getByLabelText('Describe the issue')).toHaveValue('Loud piling at night');
+    expect(screen.getByLabelText('Location')).toHaveValue('Komtar');
+    expect(screen.queryByText(/Your ticket number/)).not.toBeInTheDocument();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('tells a signed-in resident they have sent 5 this hour', async () => {
+    const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
+    expect(limitMessage('account', { resident: true, anonymous: false })).toMatch(/^You have sent 5 complaints in the last hour/);
+    api.submitTicket.mockRejectedValue(refused('account'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Dust on the shop front');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You have sent 5 complaints in the last hour');
+    expect(screen.getByLabelText('Describe the issue')).toHaveValue('Dust on the shop front');
+  });
+
+  it('suggests sending with their name to a resident who ticked “Submit without my name”', async () => {
+    const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
+    expect(limitMessage('no_reporter', { resident: true, anonymous: true })).toContain('untick “Submit without my name”');
+    expect(limitMessage('no_reporter', { resident: true, anonymous: false })).not.toContain('sign in');
+  });
+
+  it('removes the message when the complaint is then sent', async () => {
+    api.submitTicket.mockRejectedValueOnce(refused('no_reporter')).mockResolvedValueOnce('LRT-2026-0044-PQ7RTW');
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('LRT-2026-0044-PQ7RTW')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('still shows other errors as before', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.submitTicket.mockRejectedValue({ code: 'P0001', message: 'Something else', hint: null, details: null });
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(await screen.findByText('Could not send your complaint: Something else')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// New tickets end in 6 random characters (20261228000000_ticket_security.sql). Tickets from before keep their
+// old numbers, so tracking and the QR code must work with both.
+describe('ticket numbers: the new format and the old one', () => {
+  const NUMBERS = [['new', 'LRT-2026-0003-K7F2QX'], ['old', 'LRT-2026-0001']];
+  const found = (no) => ({ ticket_no: no, category: 'Noise', location: 'Komtar', status: 'Submitted', assigned_to: null, history: [{ status: 'Submitted', at: '2026-11-01T02:00:00Z' }] });
+
+  it('shows a new-format number as the example in the box', () => {
+    renderPage(<TrackPage />, { path: '/track' });
+    expect(screen.getByLabelText('Ticket number')).toHaveAttribute('placeholder', 'LRT-2026-0003-K7F2QX');
+  });
+
+  it.each(NUMBERS)('looks up a %s number from the address (the QR code opens this)', async (_, no) => {
+    const { trackUrl } = await import('../../src/modules/complaints/TrackPage.jsx');
+    api.trackTicket.mockResolvedValue(found(no));
+    renderPage(<TrackPage />, { path: '/track', at: trackUrl(no) });
+    expect(await screen.findByRole('heading', { name: no })).toBeInTheDocument();
+    expect(api.trackTicket).toHaveBeenCalledWith(no);
+  });
+
+  it.each(NUMBERS)('looks up a typed %s number and puts it in the address', async (_, no) => {
+    api.trackTicket.mockResolvedValue(found(no));
+    const { user } = renderPage(<TrackPage />, { path: '/track' });
+    await user.type(screen.getByLabelText('Ticket number'), `${no}{Enter}`);
+    expect(await screen.findByRole('heading', { name: no })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(`/track?ticket=${no}`);
+  });
+
+  it('sends a number typed in small letters as it is: the database ignores case', async () => {
+    api.trackTicket.mockResolvedValue(found('LRT-2026-0003-K7F2QX'));
+    const { user } = renderPage(<TrackPage />, { path: '/track' });
+    await user.type(screen.getByLabelText('Ticket number'), 'lrt-2026-0003-k7f2qx{Enter}');
+    expect(await screen.findByRole('heading', { name: 'LRT-2026-0003-K7F2QX' })).toBeInTheDocument();
+    expect(api.trackTicket).toHaveBeenCalledWith('lrt-2026-0003-k7f2qx');
+  });
+
+  it.each(NUMBERS)('makes the QR code from the tracking link of a %s number', async (_, no) => {
+    const { default: QRCode } = await import('qrcode');
+    const { default: TicketQr, trackLink } = await import('../../src/modules/complaints/TicketQr.jsx');
+    const spy = vi.spyOn(QRCode, 'toDataURL');
+    renderPage(<TicketQr ticketNo={no} />);
+    expect(await screen.findByRole('img', { name: `QR code for ticket ${no}. Scan it to see the status of your complaint.` })).toBeInTheDocument();
+    expect(trackLink(no)).toBe(`${window.location.origin}${window.location.pathname}#/track?ticket=${no}`);
+    expect(spy).toHaveBeenCalledWith(trackLink(no), expect.any(Object));
+    expect(screen.getByRole('link', { name: 'Download QR code' })).toHaveAttribute('download', `${no}.png`);
+    spy.mockRestore();
   });
 });
