@@ -142,6 +142,7 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 - **Script injection:** React escapes text by default, and map marker names are shown as plain text.
 - **Sessions** end on sign-out, and staff and residents are signed out after 15 minutes without activity.
 - **HTTPS** is used for the site and every call to Supabase.
+- **Content-Security-Policy:** the built site only runs its own scripts (no inline scripts, no `eval`) and only connects to Supabase (https and wss), Google Fonts, OpenStreetMap map tiles and its Nominatim place search. Pictures may also be `data:` (QR codes) and `blob:` (photo previews). The policy is in `csp.js` and `npm run build` adds it to `index.html`; `npm run dev` runs without it.
 
 ### Web engineering principles applied
 
@@ -182,6 +183,7 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 ```text
 .
 ├── index.html              starts the React app (Vite entry page)
+├── csp.js                  Content-Security-Policy, added to the built page by vite.config.js
 ├── src/
 │   ├── main.jsx            starts React
 │   ├── App.jsx             puts every module's pages inside the shared layout

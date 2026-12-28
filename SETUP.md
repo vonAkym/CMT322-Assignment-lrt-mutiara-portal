@@ -76,6 +76,8 @@ Opening `index.html` by double-click or with Live Server will not work: the Reac
 
 Pushing to `main` starts the workflow in `.github/workflows/deploy.yml`, which runs `npm run build` and publishes the `dist/` folder to GitHub Pages. One-time setup: on GitHub, open **Settings, Pages** and set **Source** to **GitHub Actions**. Progress shows under the repository's **Actions** tab. To check a build yourself, run `npm run build`, then `npm run preview`.
 
+The built site has a Content-Security-Policy (`csp.js`), so the browser blocks anything it does not list. If you add an outside service (another map, font, image host or API), add its address to the right line in `csp.js`, or the browser will refuse to load it. `npm run dev` has no policy, so check with `npm run build`, then `npm run preview`: anything blocked shows in the Console (F12) as an error naming the Content Security Policy. `tests/e2e/csp.spec.js` checks the same.
+
 ### Previewing the deployment branch
 
 The `deployment` branch is published at <https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/preview/>. Pushing or merging to `deployment` updates it after a few minutes, and the live site keeps showing `main`. If the preview address gives a 404, its build failed: look at the "Build the preview" step under **Actions**.
