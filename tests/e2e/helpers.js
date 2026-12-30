@@ -92,6 +92,9 @@ export async function fakeTickets(page, tickets) {
   });
   await page.route('**/rest/v1/ticket_events*', (r) => {
     const id = param(r.request().url(), 'ticket_id'); // none: every entry, for the response figures
+    if (param(r.request().url(), 'kind') === 'visit') { // today's visits on the Check-in page, with their ticket numbers
+      return r.fulfill({ json: events.filter((e) => e.kind === 'visit').reverse().map((e) => ({ ...e, tickets: { ticket_no: rows.find((t) => t.id === e.ticket_id).ticket_no } })) });
+    }
     return r.fulfill({ json: id ? events.filter((e) => String(e.ticket_id) === id) : events });
   });
   // UC08 and UC09: the two database functions from migration 20261110000000_ticket_replies.sql.
@@ -103,6 +106,14 @@ export async function fakeTickets(page, tickets) {
   await page.route('**/rest/v1/rpc/reply_to_ticket', (r) => {
     const { p_ticket_id: id, p_message: note } = r.request().postDataJSON();
     return r.fulfill({ json: addEvent(rows.find((x) => x.id === id), 'reply', note) });
+  });
+  // The database function from migration 20261230000000_ticket_visits.sql: one visit a day for each ticket.
+  await page.route('**/rest/v1/rpc/check_in_ticket', (r) => {
+    const { p_ticket_id: id } = r.request().postDataJSON();
+    if (events.some((e) => e.ticket_id === id && e.kind === 'visit')) {
+      return r.fulfill({ status: 400, json: { code: 'P0001', message: 'This ticket was already checked in today', hint: 'already_checked_in', details: null } });
+    }
+    return r.fulfill({ json: addEvent(rows.find((x) => x.id === id), 'visit', null) });
   });
   await page.route('**/rest/v1/rpc/escalate_ticket', (r) => {
     const { p_ticket_id: id, p_reason: reason } = r.request().postDataJSON();
