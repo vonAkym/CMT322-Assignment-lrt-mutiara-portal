@@ -13,6 +13,11 @@ export const signUp = (email, password, fullName) =>
 // Sends the confirmation email again.
 export const resendConfirmation = (email) =>
   sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: siteAddress() } }).then(ok);
+// Emails a link for choosing a new password. Supabase answers the same whether or not the email has an account.
+export const requestPasswordReset = (email) =>
+  sb.auth.resetPasswordForEmail(email, { redirectTo: `${siteAddress()}?reset=1` }).then(ok);
+// Changes the password of whoever is signed in. Supabase signs the account out everywhere else.
+export const setPassword = (password) => sb.auth.updateUser({ password }).then(ok);
 export const signIn = (email, password) => sb.auth.signInWithPassword({ email, password }).then(ok);
 export const signOut = () => sb.auth.signOut();
 export async function myProfile() {
