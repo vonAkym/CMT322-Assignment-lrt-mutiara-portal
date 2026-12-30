@@ -24,6 +24,10 @@ const stationItem = (s) => ({
   detail: 'Planned station on the LRT Mutiara Line. The position shown is approximate.',
 });
 
+// Reporting from a marker fills in its name. A spot the visitor clicked or searched for also brings its pin; stations and
+// features do not, because their markers are only roughly placed.
+const reportFrom = (sel) => (sel.kind === 'spot' ? reportUrl(sel.status === 'Selected spot' ? '' : sel.name, sel) : reportUrl(sel.name));
+
 export default function MapPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -205,7 +209,7 @@ export default function MapPage() {
               </dl>
               <Link className="back" to={`/advisories/${a.id}`} style={{ marginTop: 8 }}>Read the full advisory</Link>
             </>}
-            <button type="button" className="btn" style={{ width: '100%', marginTop: 14 }} onClick={() => navigate(reportUrl(sel.name))}>Report an issue here</button>
+            <button type="button" className="btn" style={{ width: '100%', marginTop: 14 }} onClick={() => navigate(reportFrom(sel))}>Report an issue here</button>
           </> : <p className="mut">Select a station or marker on the map to see its details, or click any spot to report an issue there. Drag to move the map and use the buttons or mouse wheel to zoom.</p>}
         </div>
       </div>

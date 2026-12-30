@@ -24,6 +24,15 @@ export async function open(page, path) {
   await expect(page.locator('h1').first()).toBeVisible();
 }
 
+// Fills in what the Report form needs besides the description, when a test is about something else.
+export async function fillReport(page) {
+  await page.getByLabel('Street or landmark').fill('Opposite the school gate');
+  const area = page.getByLabel('Area', { exact: true });
+  await expect(area.locator('option')).not.toHaveCount(1); // the areas have loaded
+  await area.selectOption({ index: 1 });
+  await page.getByLabel('Submit without my name and email').check();
+}
+
 // True when the page is wider than the screen (sideways scrolling).
 export const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 

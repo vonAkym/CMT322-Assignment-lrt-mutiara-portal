@@ -9,8 +9,21 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { SAMPLE_ZONES } = await import('./helpers/render.jsx');
   return { ...(await orig()), listZones: async () => SAMPLE_ZONES };
 });
+// The real map needs a browser (Leaflet), so here a button does what a click on it would do.
+vi.mock('../../src/modules/advisories/AdvisoryMap.jsx', async (orig) => ({
+  ...(await orig()),
+  LocationPicker: ({ value, onChange }) => (
+    <div>
+      <p>Pin: {value ? `${value.lat},${value.lng}` : 'none'}</p>
+      <button type="button" onClick={() => onChange({ lat: 5.42, lng: 100.335 })}>Mark George Town</button>
+      <button type="button" onClick={() => onChange({ lat: 5.46, lng: 100.21 })}>Mark the hills</button>
+      <button type="button" onClick={() => onChange(null)}>Remove pin</button>
+    </div>
+  ),
+}));
 const api = await import('../../src/modules/complaints/api.js');
-const { default: ReportPage } = await import('../../src/modules/complaints/ReportPage.jsx');
+const { default: ReportPage, reportUrl } = await import('../../src/modules/complaints/ReportPage.jsx');
+const { areaOf } = await import('../../src/modules/complaints/area.js');
 const { default: TrackPage } = await import('../../src/modules/complaints/TrackPage.jsx');
 
 beforeEach(() => { vi.clearAllMocks(); });
@@ -24,10 +37,16 @@ const photo = (name, type, size = 2000) => {
   return f;
 };
 
+// Fills in what every complaint needs besides its description: the spot, and no name or email.
+const fillRest = async (user) => {
+  await user.click(screen.getByRole('button', { name: 'Mark George Town' }));
+  await user.click(screen.getByRole('checkbox', { name: 'Submit without my name and email' }));
+};
+
 describe('Report a complaint', () => {
   it('fills in the location from the address (links from the map and advisories)', () => {
     renderPage(<ReportPage />, { path: '/report', at: '/report?location=Komtar' });
-    expect(screen.getByLabelText('Location')).toHaveValue('Komtar');
+    expect(screen.getByLabelText('Street or landmark')).toHaveValue('Komtar');
   });
 
   it('asks for a description of at least 5 characters', async () => {
@@ -61,8 +80,8 @@ describe('Report a complaint', () => {
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.selectOptions(screen.getByLabelText('Category'), 'Dust');
     await user.type(screen.getByLabelText('Describe the issue'), '  Dust all over the shop front  ');
-    await user.type(screen.getByLabelText('Location'), 'Jalan Sample');
-    await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
+    await user.type(screen.getByLabelText('Street or landmark'), 'Jalan Sample');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText('LRT-2026-0042-K7F2QX')).toBeInTheDocument();
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({
@@ -75,6 +94,7 @@ describe('Report a complaint', () => {
     api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX'));
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/track'] });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await user.click(await screen.findByRole('button', { name: 'Track this ticket' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/track?ticket=LRT-2026-0042-K7F2QX');
@@ -84,6 +104,7 @@ describe('Report a complaint', () => {
     api.submitTicket.mockResolvedValue(sent('LRT-2026-0042-K7F2QX'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     const img = await screen.findByRole('img', { name: /QR code for ticket LRT-2026-0042-K7F2QX/ });
     expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
@@ -102,6 +123,7 @@ describe('Report a complaint', () => {
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
     await user.upload(screen.getByLabelText(/^Photo/), photo('a.jpg', 'image/jpeg'));
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText('Your photo could not be uploaded.')).toBeInTheDocument();
     expect(screen.getByText('LRT-2026-0042-K7F2QX')).toBeInTheDocument();
@@ -109,17 +131,112 @@ describe('Report a complaint', () => {
 
   it('keeps the location and name within the lengths the database accepts', () => {
     renderPage(<ReportPage />, { path: '/report', at: `/report?location=${'x'.repeat(300)}` });
-    expect(screen.getByLabelText('Location')).toHaveValue('x'.repeat(200));
-    expect(screen.getByLabelText('Location')).toHaveAttribute('maxlength', '200');
-    expect(screen.getByLabelText('Your name (optional)')).toHaveAttribute('maxlength', '100');
+    expect(screen.getByLabelText('Street or landmark')).toHaveValue('x'.repeat(200));
+    expect(screen.getByLabelText('Street or landmark')).toHaveAttribute('maxlength', '200');
+    expect(screen.getByLabelText('Your name')).toHaveAttribute('maxlength', '100');
   });
 
   it('says so when sending fails', async () => {
     api.submitTicket.mockRejectedValue(new Error('offline'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText('Could not send your complaint: offline')).toBeInTheDocument();
+  });
+});
+
+describe('Report: where it is', () => {
+  const ready = async (path = '/report') => {
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0060-H3MW9P'));
+    const { user } = renderPage(<ReportPage />, { path: '/report', at: path });
+    await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
+    await user.click(screen.getByRole('checkbox', { name: 'Submit without my name and email' }));
+    await screen.findByRole('option', { name: 'Jelutong' });
+    return user;
+  };
+  const submit = (user) => user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+
+  it('needs a pin, or both the street and the area', async () => {
+    const user = await ready();
+    await submit(user);
+    expect(screen.getByText(/Please mark the spot on the map, or write the street/)).toBeInTheDocument();
+    expect(screen.getByText(/Please choose the area/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Street or landmark')).toHaveFocus();
+    await user.type(screen.getByLabelText('Street or landmark'), 'Opposite the school gate');
+    expect(screen.queryByText(/write the street/)).not.toBeInTheDocument(); // answered
+    await submit(user);
+    expect(api.submitTicket).not.toHaveBeenCalled();
+    await user.selectOptions(screen.getByLabelText('Area'), 'Jelutong');
+    await submit(user);
+    expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ location: 'Opposite the school gate', zoneId: '2', pin: null }));
+  });
+
+  it('a pin is enough: it fills in the area, and stands in for the words', async () => {
+    const user = await ready();
+    await user.click(screen.getByRole('button', { name: 'Mark George Town' }));
+    expect(screen.getByLabelText('Area')).toHaveDisplayValue('George Town');
+    expect(screen.getByText(/Filled in from your pin/)).toBeInTheDocument();
+    await submit(user);
+    expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({
+      pin: { lat: 5.42, lng: 100.335 }, zoneId: '1', location: 'Map pin 5.42000, 100.33500',
+    }));
+    expect(await screen.findByText('Pin: none')).toBeInTheDocument(); // cleared for the next one
+  });
+
+  it('a pin outside every area leaves it at Not sure, which is accepted', async () => {
+    const user = await ready();
+    await user.click(screen.getByRole('button', { name: 'Mark the hills' }));
+    expect(screen.getByLabelText('Area')).toHaveDisplayValue('Not sure');
+    await submit(user);
+    expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ zoneId: '' }));
+  });
+
+  it('never replaces an area the visitor chose', async () => {
+    const user = await ready();
+    await user.selectOptions(screen.getByLabelText('Area'), 'Jelutong');
+    await user.click(screen.getByRole('button', { name: 'Mark George Town' }));
+    expect(screen.getByLabelText('Area')).toHaveDisplayValue('Jelutong');
+  });
+
+  it('takes the pin from a link, but not one outside Penang', async () => {
+    expect(reportUrl('Komtar', { lat: 5.4141, lng: 100.3293 })).toBe('/report?location=Komtar&at=5.4141%2C100.3293');
+    expect(reportUrl('Komtar', { lat: null, lng: null })).toBe('/report?location=Komtar');
+    expect(reportUrl('')).toBe('/report');
+    const { unmount } = renderPage(<ReportPage />, { path: '/report', at: reportUrl('', { lat: 5.4141, lng: 100.3293 }) });
+    expect(screen.getByText('Pin: 5.4141,100.3293')).toBeInTheDocument();
+    unmount();
+    renderPage(<ReportPage />, { path: '/report', at: '/report?at=3.1,101.6' });
+    expect(screen.getByText('Pin: none')).toBeInTheDocument();
+  });
+
+  it('knows the areas of the site', () => {
+    const zones = ['George Town', 'Komtar', 'Bayan Lepas', 'Sungai Dua', 'Bertam'].map((name, i) => ({ id: i + 1, name }));
+    const at = (lat, lng) => areaOf({ lat, lng }, zones);
+    expect([at(5.4141, 100.3293), at(5.4210, 100.3440), at(5.2932, 100.2672), at(5.3560, 100.3020), at(5.5170, 100.4400), at(5.46, 100.21)])
+      .toEqual(['2', '1', '3', '4', '5', '']);
+    expect(areaOf(null, zones)).toBe('');
+    expect(areaOf({ lat: 5.4141, lng: 100.3293 }, [])).toBe('');
+  });
+});
+
+describe('Report: name and email', () => {
+  it('needs both, unless the box is ticked, which takes them away', async () => {
+    api.submitTicket.mockResolvedValue(sent('LRT-2026-0061-H3MW9P'));
+    const { user } = renderPage(<ReportPage />, { path: '/report' });
+    expect(screen.queryByText(/optional/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
+    await user.click(screen.getByRole('button', { name: 'Mark George Town' }));
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(screen.getByText(/Please enter your name/)).toBeInTheDocument();
+    expect(screen.getByText(/Please enter your email/)).toBeInTheDocument();
+    expect(api.submitTicket).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Your name'), 'Mei');
+    await user.click(screen.getByRole('checkbox', { name: 'Submit without my name and email' }));
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Email for updates')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
+    expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ anonymous: true, name: '' })); // not the name typed before
   });
 });
 
@@ -204,11 +321,12 @@ describe('Report: area (for the Module 4 zone figures)', () => {
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust everywhere');
     await screen.findByRole('option', { name: 'Jelutong' });
-    await user.selectOptions(screen.getByLabelText('Area (optional)'), 'Jelutong');
+    await user.selectOptions(screen.getByLabelText('Area'), 'Jelutong');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ zoneId: '2' }));
     expect(await screen.findByText('LRT-2026-0050-H3MW9P')).toBeInTheDocument();
-    expect(screen.getByLabelText('Area (optional)')).toHaveValue('');
+    expect(screen.getByLabelText('Area')).toHaveValue('');
   });
 });
 
@@ -231,14 +349,15 @@ describe('Report: the hourly complaint limit', () => {
     api.submitTicket.mockRejectedValue(refused('no_reporter'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
-    await user.type(screen.getByLabelText('Location'), 'Komtar');
+    await user.type(screen.getByLabelText('Street or landmark'), 'Komtar');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('A lot of complaints have been sent without an account in the last hour.');
     expect(alert).toHaveTextContent('sign in and send it with your name');
     expect(alert).not.toHaveTextContent('refused by the database');
     expect(screen.getByLabelText('Describe the issue')).toHaveValue('Loud piling at night');
-    expect(screen.getByLabelText('Location')).toHaveValue('Komtar');
+    expect(screen.getByLabelText('Street or landmark')).toHaveValue('Komtar');
     expect(screen.queryByText(/Your ticket number/)).not.toBeInTheDocument();
     expect(log).not.toHaveBeenCalled();
   });
@@ -249,6 +368,7 @@ describe('Report: the hourly complaint limit', () => {
     api.submitTicket.mockRejectedValue(refused('account'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust on the shop front');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You have sent 5 complaints in the last hour');
     expect(screen.getByLabelText('Describe the issue')).toHaveValue('Dust on the shop front');
@@ -258,15 +378,16 @@ describe('Report: the hourly complaint limit', () => {
     api.submitTicket.mockRejectedValue(refused('visitor'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Too many complaints have been sent from your internet connection this hour.');
     expect(alert).toHaveTextContent('sign in and send it with your name');
   });
 
-  it('suggests sending with their name to a resident who ticked “Submit without my name”', async () => {
+  it('suggests sending with their name to a resident who ticked “Submit without my name and email”', async () => {
     const { limitMessage } = await import('../../src/modules/complaints/ReportPage.jsx');
-    expect(limitMessage('no_reporter', { resident: true, anonymous: true })).toContain('untick “Submit without my name”');
+    expect(limitMessage('no_reporter', { resident: true, anonymous: true })).toContain('untick “Submit without my name and email”');
     expect(limitMessage('no_reporter', { resident: true, anonymous: false })).not.toContain('sign in');
   });
 
@@ -274,6 +395,7 @@ describe('Report: the hourly complaint limit', () => {
     api.submitTicket.mockRejectedValueOnce(refused('no_reporter')).mockResolvedValueOnce(sent('LRT-2026-0044-PQ7RTW'));
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Loud piling at night');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await screen.findByRole('alert');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
@@ -286,9 +408,10 @@ describe('Report: the hourly complaint limit', () => {
     api.submitTicket.mockRejectedValue({ code: 'P0001', message: 'Something else', hint: null, details: null });
     const { user } = renderPage(<ReportPage />, { path: '/report' });
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await fillRest(user);
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText('Could not send your complaint: Something else')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/in the last hour/)).not.toBeInTheDocument();
   });
 });
 
