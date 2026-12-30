@@ -38,6 +38,7 @@ After `npm run test:e2e`, open `playwright-report/index.html` for the full resul
 | `smoke.spec.js` | Every page opens with its heading, no console errors and no sideways scrolling; logo, font, colours, dark mode |
 | `public.spec.js` | Resident journeys: search, filters, advisory details, back button, schedule, map, report and track, zone alerts, menu |
 | `staff.spec.js` | Sign-in, wrong password, staff-only pages, sign out, non-staff accounts |
+| `forgot-password.spec.js` | Asking for a link, choosing a new password from it, a link that is too old |
 | `confirm-email.spec.js` | The link in the confirmation email, a link that is too old, signing in before confirming |
 | `admin-tickets.spec.js` | Ticket dashboard, filters, quick changes and the ticket page, with a pretend tickets table |
 | `admin-complete.spec.js` | Staff roles in action, response figures, report download, Manage staff roles, area on the Report form |
