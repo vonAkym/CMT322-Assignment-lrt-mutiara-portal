@@ -474,7 +474,8 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 
 /* Module 4: replies (UC08) and escalation (UC09) in the ticket history, on the ticket page and the Feedback page. */
 .pill.esc { background: var(--gold); color: #0C3B2E; }
-.thist li.k-reply, .thist li.k-escalated { list-style: none; margin-left: -20px; padding: 10px 14px; border-radius: 12px; background: var(--plbg); }
+.thist li.k-reply, .thist li.k-escalated, .thist li.k-visit { list-style: none; margin-left: -20px; padding: 10px 14px; border-radius: 12px; background: var(--plbg); }
+.thist li.k-visit { background: var(--okbg); }
 .thist li.k-escalated { background: var(--warnbg); color: var(--warntx); }
 .hnote { display: block; margin-top: 4px; white-space: pre-line; }
 .fhelp { font-size: 13px; margin: 6px 0 0; }
@@ -514,6 +515,14 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 .tqr-wait { display: grid; place-items: center; font-size: 13px; color: #555; border: 1px dashed #bbb; }
 .tqr figcaption { flex: 1 1 160px; font-size: 14px; }
 .tqr a { font-weight: 600; color: inherit; }
+
+/* Visit check-in: the camera view, and today's visits. */
+.scanview { width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; background: #000; }
+.scanview[hidden] { display: none; }
+.ckresult:empty { display: none; }
+.ckresult { scroll-margin-bottom: 20px; }
+.cklist { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.cklink { color: var(--pri); font-weight: 600; }
 
 /* My complaints: the resident's list of complaints, and one complaint's details. */
 .mylist { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }

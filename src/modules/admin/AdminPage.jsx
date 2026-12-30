@@ -14,7 +14,7 @@ import { day, todayISO } from '../../shared/util.js';
 import { listStaff, listTicketEvents, listTickets, updateTicket } from './api.js';
 import {
   CATEGORIES, PRIORITIES, STATUSES, FILTER_KEYS, actionError, assigneeOptions, countBy, dueText, duration, filterTickets,
-  isOverdue, readFilters, responseStats, submittedAt, summaryReport, ticketRights, visibleTickets,
+  isOverdue, readFilters, responseStats, submittedAt, summaryReport, ticketRights, visibleTickets, visitStats,
 } from './tickets.js';
 
 const Select = ({ label, value, onChange, disabled, title, children }) => (
@@ -113,6 +113,7 @@ export default function AdminPage() {
   [...zones.map((z) => z.name), 'No area given'].forEach((n) => { byZone[n] = 0; });
   all.forEach((t) => { const n = zoneName(t.zone_id); byZone[n] = (byZone[n] || 0) + 1; });
   const resp = responseStats(all, events);
+  const seen = visitStats(all, events);
   const filtered = FILTER_KEYS.some((k) => f[k]);
   const people = assigneeOptions(staff);
   const admin = profile?.role === 'admin';
@@ -157,6 +158,8 @@ export default function AdminPage() {
           <button type="button" className="card stat" aria-pressed={!!f.overdue} onClick={() => setFilter('overdue', f.overdue ? '' : '1')}>
             <span className="mut">Overdue</span><b>{tickets ? all.filter((t) => isOverdue(t)).length : '–'}</b>
           </button>
+          <div className="card"><span className="mut">Visits checked in</span><b>{tickets ? seen.visits : '–'}</b>
+            <span className="mut small">for {seen.tickets} of {all.length} ticket{all.length === 1 ? '' : 's'}</span></div>
           <div className="card"><span className="mut">Open and high priority</span>
             <b>{tickets ? all.filter((t) => t.priority === 'High' && t.status !== 'Resolved').length : '–'}</b></div>
         </div>
@@ -172,6 +175,7 @@ export default function AdminPage() {
           <div className="ctas" style={{ justifyContent: 'flex-start', margin: 0 }}>
             <button type="button" className="btn" onClick={exportCsv} disabled={!tickets}>Download report (CSV)</button>
             <button type="button" className="btn s" onClick={() => window.print()} disabled={!tickets}>Print or save as PDF</button>
+            <button type="button" className="btn s" onClick={() => navigate('/admin/check-in')}>Check in a visit</button>
             <button type="button" className="btn s" onClick={() => navigate('/manage')}>Manage advisories</button>
             {admin && <button type="button" className="btn s" onClick={() => navigate('/admin/staff')}>Manage staff roles</button>}
           </div>

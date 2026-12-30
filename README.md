@@ -56,7 +56,7 @@ These pictures show the first prototype (October 2026). The live site has a newe
 | **1. Construction Information Hub** | Share timely and reliable news | Posting advisories with photos and a map pin, works schedule, urgent alert banner, filters by area, type, status and date |
 | **2. Interactive Construction & Disruption Map** | Show what is affected, and where | Route map with stations, legend layers, zoom and pan, date slider, search, marker details, report from the map |
 | **3. Community Feedback & Complaint** | Give residents a voice | Category form, photo check, ticket number, ticket tracking with the team's replies, resident accounts |
-| **4. Admin & Feedback Tracking** | Turn complaints into action | Priority, assignment, status, replies and escalation, operational dashboard, CSV report and print to PDF, staff roles |
+| **4. Admin & Feedback Tracking** | Turn complaints into action | Priority, assignment, status, replies and escalation, QR visit check-in, operational dashboard, CSV report and print to PDF, staff roles |
 
 ## How the modules connect
 
@@ -138,6 +138,7 @@ Advisories, zones and tickets are stored in Supabase, so everyone sees the same 
 - **Row Level Security** is on for every table, so the database itself decides who may read or change each row. Only admins can change the name or role on an account. Visitors reach tickets only through two database functions, one to submit and one to track.
 - **Ticket numbers are hard to guess.** Anyone with a ticket number can see its status, so each new number ends in 6 random characters from a secure random source (for example `LRT-2026-0003-K7F2QX`), not only a number that counts up. Tickets from before keep their numbers.
 - **Complaint limit:** the database accepts at most 5 complaints an hour from each signed-in account, 10 an hour from each internet connection without an account or a name, and 100 an hour from all of those together, even when many arrive at the same moment. A photo is only accepted for a complaint that was just sent, so photos follow the same limit. To count visitors, the database keeps their internet address with the hour, but not which complaint they sent, and deletes it when the next complaint arrives in a later hour. The Report form explains when the limit is reached and keeps what was typed.
+- **Visit check-in:** scanning a ticket's QR code only finds the ticket. The database checks that the staff member may handle it, and accepts one visit a day for each ticket. The camera picture is read in the browser and never sent anywhere.
 - **Input checks** run in the form and again in the database (allowed values, text length, dates, photo type and size).
 - **Script injection:** React escapes text by default, and map marker names are shown as plain text.
 - **Sessions** end on sign-out, and staff and residents are signed out after 15 minutes without activity.
@@ -173,6 +174,7 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 4. Submit the form and note the ticket number.
 5. Open **Feedback** and enter that number.
 6. Press **Sign in** and use a staff account ([SETUP.md](SETUP.md) shows how to make one). Change the ticket's status, then check **Feedback** again.
+7. Open **Check-in**, scan the ticket's QR code and record the visit. It appears in the ticket's history.
 
 ## Tests
 

@@ -8,9 +8,9 @@ import Logo from './Logo.jsx';
 // The public pages, also shown to signed-in residents. Signed-in staff get the staff pages instead (they can sign out
 // to see the site as the public does; the footer and links inside pages still reach the public pages).
 const MENU = [['/advisories', 'Advisories'], ['/schedule', 'Schedule'], ['/map', 'Map'], ['/report', 'Report'], ['/track', 'Feedback']];
-// [address, label, admins only]. The dashboard link is only marked when on /admin itself, not on Manage staff (/admin/staff).
+// [address, label, admins only]. The dashboard link is only marked when on /admin itself, not on the pages under it (e.g. /admin/staff).
 // Its label is the signed-in person's role (see DASHBOARD).
-const STAFF_MENU = [['/admin', ''], ['/map/edit', 'Edit map'], ['/manage', 'Manage advisories'], ['/admin/staff', 'Manage staff', true]];
+const STAFF_MENU = [['/admin', ''], ['/admin/check-in', 'Check-in'], ['/map/edit', 'Edit map'], ['/manage', 'Manage advisories'], ['/admin/staff', 'Manage staff', true]];
 // The dashboard link says who is signed in: Admin, Construction or Government.
 const DASHBOARD = { admin: 'Admin', construction: 'Construction', government: 'Government' };
 

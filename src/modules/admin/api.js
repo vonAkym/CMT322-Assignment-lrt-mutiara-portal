@@ -52,6 +52,15 @@ export const replyToTicket = async (id, message) =>
 export const escalateTicket = async (id, reason) =>
   ok(await sb.rpc('escalate_ticket', { p_ticket_id: id, p_reason: reason.trim() }));
 
+// Visit check-in: adds a visit to the ticket's history and returns that entry. Refused with the hint
+// 'already_checked_in' when the ticket already has a visit today.
+export const checkInTicket = async (id) => ok(await sb.rpc('check_in_ticket', { p_ticket_id: id }));
+
+// The latest visits, newest first, with their ticket numbers (staff only get those of the tickets they may see).
+export const listVisits = async () =>
+  ok(await sb.from('ticket_events').select('id, kind, created_at, tickets(ticket_no)')
+    .eq('kind', 'visit').order('created_at', { ascending: false }).limit(100));
+
 // UC10: every history entry of every ticket, for the response-time figures.
 export const listTicketEvents = async () =>
   ok(await sb.from('ticket_events').select('ticket_id, status, kind, created_at').order('created_at'));
