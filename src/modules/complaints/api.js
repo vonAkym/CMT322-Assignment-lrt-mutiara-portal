@@ -21,6 +21,18 @@ export async function submitTicket({ category, description, location, zoneId, na
   return { ticketNo, photoFailed: !!error };
 }
 
+// Emails the ticket number and tracking link to the address typed on the form. The address is only used for this email and
+// is not saved with the complaint. Returns true when the mail service accepted it. Never throws: the complaint is already
+// saved, so the page only has to say that the email did not go out.
+export async function emailTicket(ticketNo, email) {
+  try {
+    return ok(await sb.functions.invoke('complaint-email', { body: { ticketNo, email } }))?.sent === true;
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}
+
 // submit_ticket refuses a complaint when too many were sent in the last hour (20261228010000_complaint_limits.sql).
 // Returns which limit was reached: 'account' (5 an hour for a signed-in account), 'visitor' (10 an hour from one internet
 // connection, without a name or account) or 'no_reporter' (100 an hour for all of those together). Null for any other error.

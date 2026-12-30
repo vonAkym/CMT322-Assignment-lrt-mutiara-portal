@@ -20,6 +20,7 @@ export function makeFakeSb() {
   fake.sb = {
     from: (table) => { fake.calls.push(['from', table]); return query; },
     rpc: (fn, args) => { fake.calls.push(['rpc', fn, args]); return query; },
+    functions: { invoke: async (name, opts) => { fake.calls.push(['invoke', name, opts.body]); return fake.result; } },
     storage: {
       from: (bucket) => ({
         getPublicUrl: (path) => ({ data: { publicUrl: `https://storage.test/${bucket}/${path}` } }),

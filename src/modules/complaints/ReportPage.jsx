@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { isPhotoOk } from '../../shared/supabase.js';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
-import { submitTicket, limitReached } from './api.js';
+import { submitTicket, emailTicket, limitReached } from './api.js';
 import { trackUrl } from './TrackPage.jsx';
 import TicketQr from './TicketQr.jsx';
 import { myComplaintUrl } from './MyComplaintsPage.jsx';
@@ -11,7 +11,9 @@ import { useStaff } from '../../shared/staff.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 
 // The longest location and name the database accepts (20261228010000_complaint_limits.sql).
-const LOCATION_MAX = 200, NAME_MAX = 100;
+const LOCATION_MAX = 200, NAME_MAX = 100, EMAIL_MAX = 254;
+// The same check as the email function (supabase/functions/complaint-email/message.js): one plain address.
+const isEmail = (s) => /^[^\s@,;:<>()[\]"\\]+@[^\s@,;:<>()[\]"\\]+\.[^\s@,;:<>()[\]"\\]+$/.test(s);
 const CATEGORIES = ['Noise', 'Dust', 'Road damage', 'Safety hazard', 'Blocked access', 'Other'];
 
 // What to say when the database refuses a complaint because of the hourly limit (see limitReached in api.js).
@@ -38,17 +40,23 @@ export default function ReportPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const fileRef = useRef(null);
-  const blank = { category: CATEGORIES[0], description: '', location: (params.get('location') || '').slice(0, LOCATION_MAX), zoneId: '', name: '', anonymous: false };
+  const blank = { category: CATEGORIES[0], description: '', location: (params.get('location') || '').slice(0, LOCATION_MAX), zoneId: '', name: '', email: null, anonymous: false };
   const [v, setV] = useState(blank);
   const [descErr, setDescErr] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
+  const [emailErr, setEmailErr] = useState(false);
+  const [mail, setMail] = useState(null); // the confirmation email: { no, to, state: 'sending' | 'sent' | 'failed' }
   const [sending, setSending] = useState(false);
   const [limitMsg, setLimitMsg] = useState(''); // the hourly complaint limit was reached
   const [ticket, setTicket] = useState('');
   const [photoLost, setPhotoLost] = useState(false); // the complaint was saved, but its photo was not
   const [linked, setLinked] = useState(false); // the new ticket is in My complaints (sent by a resident, with a name)
   // Signed-in residents' complaints go to My complaints, unless sent without a name.
-  const resident = !!useStaff()?.resident;
+  const account = useStaff();
+  const resident = !!account?.resident;
+  // v.email is null until the box is changed. Until then a resident's own address is filled in, except for a complaint
+  // without a name: the project mailbox keeps a copy of each email, which would link the address to the complaint.
+  const email = v.email ?? ((resident && !v.anonymous && account.user?.email) || '');
 
   // Opening the page again from another marker or advisory fills in the new location.
   useEffect(() => { setV((x) => ({ ...x, location: (params.get('location') || '').slice(0, LOCATION_MAX) })); }, [params]);
@@ -58,11 +66,12 @@ export default function ReportPage() {
   const submit = async (e) => {
     e.preventDefault();
     // The database needs 5 to 2000 characters, so check that here first.
-    const d = v.description.trim(), file = fileRef.current.files[0];
+    const d = v.description.trim(), to = email.trim(), file = fileRef.current.files[0];
     let ok = true;
     setDescErr(d.length < 5); if (d.length < 5) ok = false;
     setPhotoErr(''); setLimitMsg('');
     if (file && !isPhotoOk(file)) { setPhotoErr('Photo must be a JPG or PNG up to 5 MB.'); ok = false; }
+    setEmailErr(!!to && !isEmail(to)); if (to && !isEmail(to)) ok = false;
     if (!ok) return;
     setSending(true);
     try {
@@ -70,6 +79,10 @@ export default function ReportPage() {
       setTicket(sent.ticketNo);
       setPhotoLost(sent.photoFailed);
       setLinked(resident && !v.anonymous);
+      const no = sent.ticketNo;
+      setMail(to ? { no, to, state: 'sending' } : null);
+      // Not awaited: the ticket number shows straight away, and the line about the email changes when it is done.
+      if (to) emailTicket(no, to).then((went) => setMail((m) => (m?.no === no ? { no, to, state: went ? 'sent' : 'failed' } : m)));
       setV({ ...blank, location: '' });
       fileRef.current.value = '';
     } catch (err) {
@@ -96,6 +109,13 @@ export default function ReportPage() {
           <div><label htmlFor="rp">Photo (JPG or PNG, up to 5 MB)</label><input id="rp" ref={fileRef} type="file" accept="image/jpeg,image/png" className="in" />
             {photoErr && <p className="err">{photoErr}</p>}</div>
           <div><label htmlFor="rn">Your name (optional)</label><input id="rn" className="in" maxLength={NAME_MAX} {...field('name')} /></div>
+          <div><label htmlFor="re">Email for a confirmation (optional)</label><input id="re" type="email" className="in" maxLength={EMAIL_MAX} autoComplete="email" placeholder="you@example.com" aria-describedby="re-note" value={email} onChange={(e) => setV({ ...v, email: e.target.value })} />
+            {emailErr && <p className="err">Please check the email address, or leave it empty.</p>}
+            <p id="re-note" className="mut small">
+              {v.anonymous
+                ? 'Leave this empty to stay anonymous: the project mailbox keeps a copy of each email it sends.'
+                : 'We send your ticket number and tracking link here. The address is not saved with your complaint.'}
+            </p></div>
           <label style={{ fontWeight: 400 }}><input type="checkbox" checked={v.anonymous} onChange={(e) => setV({ ...v, anonymous: e.target.checked })} /> Submit without my name</label>
           {resident && (
             <p className="mut small" role="note">
@@ -114,6 +134,9 @@ export default function ReportPage() {
               <b>Your ticket number</b>
               <div style={{ fontSize: 24, fontWeight: 600 }}>{ticket}</div>
               <p>Keep it to track your complaint.</p>
+              {mail?.state === 'sending' && <p>Sending a confirmation to {mail.to}…</p>}
+              {mail?.state === 'sent' && <p>We sent a confirmation to {mail.to}. If you cannot find it, look in your spam folder.</p>}
+              {mail?.state === 'failed' && <p><b>The confirmation email could not be sent.</b> Your complaint is saved, so please write down the ticket number.</p>}
               {photoLost && <p><b>Your photo could not be uploaded.</b> The team has your complaint, but without the photo.</p>}
               <TicketQr ticketNo={ticket} />
               <button className="btn s" type="button" style={{ marginTop: 10 }} onClick={() => navigate(trackUrl(ticket))}>Track this ticket</button>

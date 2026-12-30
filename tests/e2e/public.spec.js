@@ -208,6 +208,21 @@ test.describe('Module 3: report and track', () => {
     void errors;
   });
 
+  // The email itself is sent by the Edge Function complaint-email; here its answer is faked, so nothing is sent.
+  test('a visitor who gives an address is told a confirmation was sent (saving and sending are faked)', async ({ page, errors }) => {
+    await fakeWrites(page);
+    let asked;
+    page.on('request', (r) => { if (r.url().includes('/functions/v1/complaint-email') && r.method() === 'POST') asked = r.postDataJSON(); });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
+    await page.getByLabel(/^Email for a confirmation/).fill('mei@example.com');
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    await expect(page.getByText(/We sent a confirmation to mei@example\.com/)).toBeVisible();
+    expect(asked).toEqual({ ticketNo: 'LRT-2099-0001-K7F2QX', email: 'mei@example.com' });
+    expect(await overflows(page)).toBe(false);
+    void errors;
+  });
+
   // The hourly limit in submit_ticket (20261228000000_ticket_security.sql), answered the way PostgREST sends a database error.
   test('the report form explains when the hourly complaint limit is reached (faked answer)', async ({ page, errors }) => {
     await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({

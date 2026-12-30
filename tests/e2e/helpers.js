@@ -30,6 +30,7 @@ export const overflows = (page) => page.evaluate(() => document.documentElement.
 // Fake Supabase replies for anything that would save data. Unlisted requests still reach the real project.
 export async function fakeWrites(page, { ticketNo = 'LRT-2099-0001-K7F2QX', track = null } = {}) {
   await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({ json: ticketNo }));
+  await page.route('**/functions/v1/complaint-email', (r) => r.fulfill({ json: { sent: true }, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } }));
   await page.route('**/storage/v1/object/ticket-photos/**', (r) => r.fulfill({ json: { Key: 'ticket-photos/x.jpg' } }));
   await page.route('**/rest/v1/subscriptions*', (r) => r.fulfill({ status: 201, body: '' }));
   if (track) await page.route('**/rest/v1/rpc/track_ticket', (r) => r.fulfill({ json: track }));
