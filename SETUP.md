@@ -41,23 +41,25 @@ Free projects pause after about 7 days with no activity. Open the project or the
 10. New query again. Paste `supabase/migrations/20261228000000_ticket_security.sql` (ticket numbers and complaint limit) and click **Run**.
 11. New query again. Paste `supabase/migrations/20261228010000_complaint_limits.sql` (photos and visitors follow the complaint limit) and click **Run**. On a project whose site is already live, put the newest site live first: an older one cannot send photos after this step.
 12. New query again. Paste `supabase/migrations/20261230000000_ticket_visits.sql` (Module 4: visit check-in) and click **Run**.
-13. New query again. Paste `supabase/seed.sql` and click **Run**.
-14. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
-15. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
-16. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
+13. New query again. Paste `supabase/migrations/20261230010000_complaint_emails.sql` (limits for the confirmation emails) and click **Run**.
+14. New query again. Paste `supabase/seed.sql` and click **Run**.
+15. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
+16. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
+17. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
 
-**Already set up before the advisories migration?** Run only steps 3 to 12 and 14.
-**Already set up before the replies migration?** Run only steps 4 to 12.
-**Already set up before the roles migration?** Run only steps 5 to 12. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
-**Already set up before the advisory location migration?** Run only steps 6 to 12. Until it runs, the site still works without map pins
+**Already set up before the advisories migration?** Run only steps 3 to 13 and 15.
+**Already set up before the replies migration?** Run only steps 4 to 13.
+**Already set up before the roles migration?** Run only steps 5 to 13. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
+**Already set up before the advisory location migration?** Run only steps 6 to 13. Until it runs, the site still works without map pins
 (saving a pin says the database needs the update), but each page logs one refused request in the browser console,
 so `npm run test:e2e` fails until it has been run.
-**Already set up before the staff tickets migration?** Run only steps 7 to 12. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
-**Already set up before the due dates migration?** Run only steps 8 to 12. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
-**Already set up before the names migration?** Run only steps 9 to 12. Until step 9 runs, a staff member could take a colleague's name through the API and open that person's tickets.
-**Already set up before the ticket security migration?** Run only steps 10 to 12. Until step 10 runs, new tickets still get the old, easy-to-guess numbers (LRT-2026-0001, LRT-2026-0002, ...) and there is no limit on how many complaints can be sent. Tickets that already exist keep their numbers either way, and the site works with both kinds. After it runs, each signed-in account can send 5 complaints an hour, and visitors and complaints sent without a name 30 an hour in total; the Report form explains when the limit is reached.
-**Already set up before the complaint limits migration?** Put the newest site live, then run only steps 11 and 12. Until it runs, photos can be uploaded without sending a complaint, and one visitor can use up the 30 complaints an hour that all visitors share. After it runs, each internet connection can send 10 complaints an hour without an account (100 for all of them together).
-**Already set up before the visits migration?** Run only step 12. Until it runs, the Check-in page finds tickets but says the database needs the latest update when you record a visit, and staff who are not admins could reply to unassigned tickets through the API.
+**Already set up before the staff tickets migration?** Run only steps 7 to 13. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
+**Already set up before the due dates migration?** Run only steps 8 to 13. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
+**Already set up before the names migration?** Run only steps 9 to 13. Until step 9 runs, a staff member could take a colleague's name through the API and open that person's tickets.
+**Already set up before the ticket security migration?** Run only steps 10 to 13. Until step 10 runs, new tickets still get the old, easy-to-guess numbers (LRT-2026-0001, LRT-2026-0002, ...) and there is no limit on how many complaints can be sent. Tickets that already exist keep their numbers either way, and the site works with both kinds. After it runs, each signed-in account can send 5 complaints an hour, and visitors and complaints sent without a name 30 an hour in total; the Report form explains when the limit is reached.
+**Already set up before the complaint limits migration?** Put the newest site live, then run only steps 11 to 13. Until it runs, photos can be uploaded without sending a complaint, and one visitor can use up the 30 complaints an hour that all visitors share. After it runs, each internet connection can send 10 complaints an hour without an account (100 for all of them together).
+**Already set up before the visits migration?** Run only steps 12 and 13. Until step 12 runs, the Check-in page finds tickets but says the database needs the latest update when you record a visit, and staff who are not admins could reply to unassigned tickets through the API.
+**Already set up before the complaint emails migration?** Run only step 13. Until it runs, complaints still work, but the Report page says the confirmation email could not be sent.
 
 After step 5, each staff role can do only its own part with tickets: **Admin** everything (priority, assignment, due dates, escalation, staff roles); **Construction Team** the status of, and replies to, tickets given to the Construction Team or to them by name; **Government Officer** the same for escalated tickets and tickets given to the Government Officers or to them by name. Admins see every ticket; the Construction Team and Government Officers only see the tickets given to them (step 7), and the dashboard figures count only those.
 
@@ -119,6 +121,18 @@ Supabase's built-in email service only sends 2 emails per hour, and only to memb
 
 The app password goes in the Supabase dashboard only. Never put it in this repository. With your own mail account the limit is 30 emails per hour, which you can raise under **Authentication, Rate Limits**.
 
+### Confirmation emails for complaints
+
+When someone gives an email address on the Report form, the Edge Function `complaint-email` (`supabase/functions/complaint-email/`) emails them the ticket number and tracking link from the project Gmail. It is free: it runs on Supabase's free plan and uses the same Gmail account as the sign-up emails. Set it up once:
+
+1. Run the migration in step 13 of section 3.
+2. Deploy the function: `npx supabase functions deploy complaint-email --project-ref <your project ref>`. `supabase/config.toml` turns "Verify JWT" off for it, because visitors without an account use it.
+3. Make an app password for the project Gmail (Google Account, Security, App passwords). Make a new one instead of reusing the sign-up one, so either can be replaced alone.
+4. In Supabase, open **Edge Functions, Secrets** and add `GMAIL_USER` (the Gmail address) and `GMAIL_APP_PASSWORD` (the app password). They work straight away. Never put them in this repository or a chat.
+5. Send a complaint with your own email address on the site to check it. If nothing arrives, look at **Edge Functions, complaint-email, Logs**.
+
+An email is only sent for a complaint from the last 15 minutes, once for each complaint, at most 5 an hour to one address and 200 a day in total (Gmail allows about 500 a day, shared with the sign-up emails).
+
 ## 6. Where each module's code lives
 
 Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that module's database calls, `routes.jsx` lists its pages and their addresses, and each page is one `.jsx` file. Shared parts (layout, Supabase connection, area dropdown, icons, styles) are in `src/shared/`.
@@ -127,7 +141,7 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | --- | --- | --- | --- | --- |
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
-| 3. Complaints | `complaints/` | Report (with a QR code for the new ticket), Feedback, My complaints and one complaint's page (signed-in residents) | `submitTicket()`, `trackTicket()`, `listMyTickets()`, `getMyTicket()` | Done |
+| 3. Complaints | `complaints/` | Report (with a QR code for the new ticket), Feedback, My complaints and one complaint's page (signed-in residents) | `submitTicket()`, `emailTicket()`, `trackTicket()`, `listMyTickets()`, `getMyTicket()` | Done |
 | 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Visit check-in (scans a ticket's QR code), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `checkInTicket()`, `listVisits()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.

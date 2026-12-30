@@ -1,0 +1,3 @@
+# Only the settings the Supabase CLI needs to deploy the function: visitors without an account call it (see its index.ts).
+[functions.complaint-email]
+verify_jwt = false
