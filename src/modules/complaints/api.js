@@ -21,8 +21,8 @@ export async function submitTicket({ category, description, location, zoneId, na
   return { ticketNo, photoFailed: !!error };
 }
 
-// Emails the ticket number and tracking link to the address typed on the form. The address is only used for this email and
-// is not saved with the complaint. Returns true when the mail service accepted it. Never throws: the complaint is already
+// Emails the ticket number and tracking link to the address typed on the form. The database keeps the
+// address (where no page can read it) to email each status change too. Returns true when the mail service accepted it. Never throws: the complaint is already
 // saved, so the page only has to say that the email did not go out.
 export async function emailTicket(ticketNo, email) {
   try {

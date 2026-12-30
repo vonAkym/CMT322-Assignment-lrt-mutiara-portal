@@ -22,7 +22,7 @@ After `npm run test:e2e`, open `playwright-report/index.html` for the full resul
 | `advisories-api.test.js` | Module 1 queries: filters, archive and expiry, home numbers, schedule, zone alerts, staff saves |
 | `advisories-pages.test.jsx` | Home, Advisories filters, advisory cards, zone alerts, urgent banner |
 | `complaints.test.jsx` | Module 3: Report a complaint (including the hourly complaint limit), ticket tracking, old and new ticket numbers |
-| `complaint-email.test.jsx` | Module 3 confirmation email: its words and link, address check, the email box on the Report form |
+| `complaint-email.test.jsx` | Module 3 emails (confirmation and status change): their words and link, address check, the email box on the Report form |
 | `staff-pages.test.jsx` | Manage advisories list and the advisory form pages |
 | `admin-api.test.js`, `tickets-logic.test.js` | Module 4 ticket queries, search and filters, counts, assignee choices |
 | `admin-tickets.test.jsx` | Module 4 dashboard (list, filters, quick changes) and ticket page |

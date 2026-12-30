@@ -1,10 +1,10 @@
-// The confirmation email for a new complaint: the email's words, asking for it, and what the Report page says.
+// The emails about a complaint (confirmation and status changes): their words, asking for it, and what the Report page says.
 // Nothing is sent. The limits are in the database (20261230010000_complaint_emails.sql).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { fake } from './helpers/fakeSupabase.js';
 import { renderPage } from './helpers/render.jsx';
-import { complaintEmail, isEmail, trackLink } from '../../supabase/functions/complaint-email/message.js';
+import { complaintEmail, isEmail, statusEmail, trackLink } from '../../supabase/functions/complaint-email/message.js';
 
 vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { fake: f } = await import('./helpers/fakeSupabase.js');
@@ -28,6 +28,19 @@ describe('the email', () => {
       expect(part).toContain(NO);
       expect(part).toContain(`https://vonakym.github.io/CMT322-Assignment-lrt-mutiara-portal/#/track?ticket=${NO}`);
     }
+  });
+  it('gives the new status, and says what happens next', () => {
+    const change = (status) => statusEmail({ ticketNo: NO, category: 'Dust', status, changedAt: '2026-12-30T17:05:00Z' });
+    const m = change('In progress');
+    expect(m.subject).toBe(`Your complaint is now In progress: ${NO}`);
+    for (const part of [m.text, m.html]) {
+      expect(part).toContain('In progress');
+      expect(part).toContain('31 December 2026');
+      expect(part).toContain(`#/track?ticket=${NO}`);
+      expect(part).toContain('We will email you again');
+    }
+    expect(change('Resolved').text).toContain('please send a new complaint');
+    expect(change('Resolved').text).not.toContain('email you again');
   });
   it('escapes HTML', () => {
     expect(complaintEmail({ ticketNo: NO, category: '<b>x</b>', createdAt: 0 }).html).not.toContain('<b>x');
@@ -57,7 +70,7 @@ describe('emailTicket', () => {
 });
 
 describe('Report page', () => {
-  const box = () => screen.getByLabelText(/^Email for a confirmation/);
+  const box = () => screen.getByLabelText(/^Email for updates/);
   const setup = (went = true) => {
     vi.spyOn(api, 'submitTicket').mockResolvedValue({ ticketNo: NO, photoFailed: false });
     vi.spyOn(api, 'emailTicket').mockResolvedValue(went);
