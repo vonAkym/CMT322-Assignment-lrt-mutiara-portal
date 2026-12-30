@@ -5,6 +5,7 @@ import Icon from '../../shared/Icon.jsx';
 import { dateRange, ago, todayISO } from '../../shared/util.js';
 import { reportUrl } from '../complaints/ReportPage.jsx';
 import { getAdvisory, photoUrl, isOver, isUrgent } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { where } from './AdvisoryCard.jsx';
 import { PlaceMap, mapUrl } from './AdvisoryMap.jsx';
@@ -92,12 +93,15 @@ export default function AdvisoryPage() {
   const [a, setA] = useState(undefined); // undefined while loading, null when not available
   usePageTitle(a ? a.title : a === null ? 'Advisory not available' : 'Advisory');
 
+  // Opening another advisory shows "Loading" first. A change to the advisories (live.js) loads this one again in
+  // place: an edit shows at once, ending it shows it as ended, and one the visitor may no longer see shows as not available.
+  const version = useAdvisoriesVersion();
+  useEffect(() => { setA(undefined); }, [id]);
   useEffect(() => {
     let live = true; // another advisory may be opened before this one arrives
-    setA(undefined);
     getAdvisory(id).then((x) => { if (live) setA(x); }, (e) => { console.error(e); if (live) setA(null); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, version]);
 
   return (
     <section>

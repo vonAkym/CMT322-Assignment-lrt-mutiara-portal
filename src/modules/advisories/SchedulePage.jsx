@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
 import { todayISO, addDays, daysBetween, day, dateRange } from '../../shared/util.js';
 import { listSchedule } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 
@@ -35,12 +36,14 @@ export default function SchedulePage() {
   const [res, setRes] = useState({ list: null, error: false });
   const today = todayISO();
 
+  // Loads again when the area changes, and whenever advisories change (live.js).
+  const version = useAdvisoriesVersion();
   useEffect(() => {
     let live = true;
     listSchedule({ zoneId: zone }).then((list) => { if (live) setRes({ list, error: false }); },
       (e) => { console.error(e); if (live) setRes({ list: [], error: true }); });
     return () => { live = false; };
-  }, [zone]);
+  }, [zone, version]);
 
   const groups = {};
   (res.list || []).forEach((a) => { const k = a.zones ? a.zones.name : 'All areas'; (groups[k] = groups[k] || []).push(a); });

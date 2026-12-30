@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { dateRange, ago, day } from '../../shared/util.js';
 import { useStaff } from '../../shared/staff.jsx';
 import { listMyAdvisories, publishAdvisory, endAdvisory, isOverdue, isOver, isUrgent, urgentFrom } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 
@@ -44,7 +45,9 @@ export default function ManagePage() {
       setListErr('Could not load advisories. Please try again later.');
     }
   };
-  useEffect(() => { load(); }, [isAdmin]);
+  // Loads again whenever advisories change (live.js), e.g. another staff member publishes or an admin ends one.
+  const version = useAdvisoriesVersion();
+  useEffect(() => { load(); }, [isAdmin, version]);
 
   // ---------- Row buttons: view, edit, publish, end (UC08) ----------
   const onAct = async (act, a) => {
