@@ -9,6 +9,7 @@ import usePageTitle from '../../shared/usePageTitle.js';
 import { getMyTicket } from './api.js';
 import { StatusPill } from './MyComplaintsPage.jsx';
 import TicketProgress from './TicketProgress.jsx';
+import TicketRating from './TicketRating.jsx';
 import TicketQr from './TicketQr.jsx';
 
 const Back = () => <Link className="back" to="/my-complaints"><Icon name="back" size={18} />All my complaints</Link>;
@@ -50,6 +51,7 @@ export default function MyComplaintPage() {
         <div className="card">
           <h2>Status <StatusPill status={t.status} /></h2>
           <TicketProgress t={t} />
+          <TicketRating ticketNo={t.ticket_no} status={t.status} />
         </div>
         <div className="card">
           <h2>What you reported</h2>
