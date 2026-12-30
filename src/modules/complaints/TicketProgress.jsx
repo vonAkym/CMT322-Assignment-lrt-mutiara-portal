@@ -17,8 +17,8 @@ export default function TicketProgress({ t, heading = 'h3' }) {
       <H>History</H>
       <ol className="thist">
         {(t.history || []).map((h, k) => (
-          <li key={k} className={h.kind === 'reply' ? 'k-reply' : undefined}>
-            <b>{h.kind === 'reply' ? 'Reply from the team' : h.kind === 'escalated' ? 'Passed to the government officers' : h.status}</b>
+          <li key={k} className={h.kind === 'reply' || h.kind === 'visit' ? `k-${h.kind}` : undefined}>
+            <b>{h.kind === 'reply' ? 'Reply from the team' : h.kind === 'escalated' ? 'Passed to the government officers' : h.kind === 'visit' ? 'Visit checked in by the team' : h.status}</b>
             {' '}<span className="mut">· {when(h.at)}</span>
             {h.kind === 'reply' && h.note && <span className="hnote">{h.note}</span>}
           </li>

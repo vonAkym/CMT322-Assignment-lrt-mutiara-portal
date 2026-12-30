@@ -63,6 +63,18 @@ describe('reply and escalate (UC08, UC09)', () => {
   });
 });
 
+describe('visit check-in', () => {
+  it('checkInTicket calls the database function for that ticket', async () => {
+    await api.checkInTicket(7);
+    expect(fake.calls[0]).toEqual(['rpc', 'check_in_ticket', { p_ticket_id: 7 }]);
+  });
+  it('listVisits reads only visits, newest first', async () => {
+    await api.listVisits();
+    expect(fake.calls[0]).toEqual(['from', 'ticket_events']);
+    expect(fake.filters()).toEqual([['eq', 'kind', 'visit'], ['order', 'created_at', { ascending: false }], ['limit', 100]]);
+  });
+});
+
 describe('finishing Module 4 (UC10, UC12)', () => {
   it('listTicketEvents reads every history entry, oldest first', async () => {
     await api.listTicketEvents();

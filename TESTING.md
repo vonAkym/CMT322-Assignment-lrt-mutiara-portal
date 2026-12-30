@@ -27,6 +27,7 @@ After `npm run test:e2e`, open `playwright-report/index.html` for the full resul
 | `admin-tickets.test.jsx` | Module 4 dashboard (list, filters, quick changes) and ticket page |
 | `admin-complete-logic.test.js`, `admin-complete-pages.test.jsx` | Module 4 role rules, area, response time, report file, Manage staff roles |
 | `app-staff-login.test.jsx` | The whole app: routes, staff-only pages, sign-in (UC01), header and phone menu |
+| `check-in.test.jsx` | Module 4 visit check-in: reading ticket codes, the page, one visit a day, visit figures |
 | `csp.test.js` | The Content-Security-Policy: each allowed address, Supabase taken from `config.js`, no inline scripts, added at build time only |
 
 **`tests/e2e/`** (Playwright) builds the real site and clicks through it in Edge, like a visitor.
@@ -39,6 +40,7 @@ After `npm run test:e2e`, open `playwright-report/index.html` for the full resul
 | `confirm-email.spec.js` | The link in the confirmation email, a link that is too old, signing in before confirming |
 | `admin-tickets.spec.js` | Ticket dashboard, filters, quick changes and the ticket page, with a pretend tickets table |
 | `admin-complete.spec.js` | Staff roles in action, response figures, report download, Manage staff roles, area on the Report form |
+| `check-in.spec.js` | Visit check-in: a QR code read from a picture and from a (pretend) camera, the saved visit, no camera |
 | `csp.spec.js` | The Content-Security-Policy comes first in the built page, and no page has anything blocked by it: map tiles and place search, QR code, advisory and ticket photos, photo previews, landing pages, staff pages |
 
 Pages read the **real** Supabase project. Anything that would **save** (a report, a zone alert, a sign-in) gets a fake reply from `tests/e2e/helpers.js`, so the tests never change the database. One test does send a wrong password to the real project, which is harmless.

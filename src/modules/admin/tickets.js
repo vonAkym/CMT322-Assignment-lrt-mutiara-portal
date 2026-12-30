@@ -101,11 +101,15 @@ export function checkNote(text, what) {
 export function historyItem(h) {
   if (h.kind === 'reply') return { title: 'Reply to resident', note: h.note };
   if (h.kind === 'escalated') return { title: 'Escalated to the government', note: h.note ? `Reason: ${h.note}` : null };
+  if (h.kind === 'visit') return { title: 'Visit checked in', note: h.note };
   return { title: h.status, note: h.note };
 }
 
 // Plain words for a failed staff action. "Function not found" means the UC08/UC09 migration has not been run yet.
 export function actionError(e, what) {
+  if (/check_in_ticket/.test(e?.message || '')) {
+    return `Could not ${what}: the database needs the latest update (supabase/migrations/20261230000000_ticket_visits.sql).`;
+  }
   if (e?.code === 'PGRST202' || /could not find the function/i.test(e?.message || '')) {
     return `Could not ${what}: the database needs the latest update (supabase/migrations/20261110000000_ticket_replies.sql).`;
   }
@@ -126,13 +130,28 @@ export const submittedAt = (ts) => new Date(ts).toLocaleString('en-GB', {
 // The person shown on a ticket: their name, "Anonymous", or "Not given".
 export const reporter = (t) => (t.is_anonymous ? 'Anonymous' : t.reporter_name || 'Not given');
 
+// ---------- Visit check-in ----------
+// The day in Malaysia, where the database also counts days for visits, whatever the device's time zone.
+const malaysiaDay = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+
+// The visit recorded today in a ticket's history, or undefined. A ticket can be checked in once a day.
+export const visitToday = (history, now = Date.now()) =>
+  history.find((h) => h.kind === 'visit' && malaysiaDay(h.created_at) === malaysiaDay(now));
+
+// How many visits these tickets had, and how many of the tickets had at least one.
+export function visitStats(tickets, events) {
+  const ids = new Set(tickets.map((t) => t.id));
+  const visits = events.filter((e) => e.kind === 'visit' && ids.has(e.ticket_id));
+  return { visits: visits.length, tickets: new Set(visits.map((e) => e.ticket_id)).size };
+}
+
 // ---------- UC10: response time ----------
 // A ticket's first response is the first history entry after it was sent that shows the team acting on it:
-// a status other than Submitted, a reply, or an escalation. Returns the time in milliseconds, or null if none yet.
+// a status other than Submitted, a reply, an escalation, or a visit. Returns the time in milliseconds, or null if none yet.
 export function firstResponse(t, events) {
   const start = new Date(t.created_at).getTime();
   const acted = events
-    .filter((e) => e.ticket_id === t.id && (e.kind === 'reply' || e.kind === 'escalated' || e.status !== 'Submitted'))
+    .filter((e) => e.ticket_id === t.id && (e.kind === 'reply' || e.kind === 'escalated' || e.kind === 'visit' || e.status !== 'Submitted'))
     .map((e) => new Date(e.created_at).getTime())
     .filter((at) => at >= start);
   return acted.length ? Math.min(...acted) - start : null;
@@ -183,6 +202,7 @@ export function summaryReport({ tickets, events, zoneName, filters = {}, now = n
     ['Waiting for a first response', resp.waiting],
     ['Escalated to the government', tickets.filter((t) => t.escalated_at).length],
     ['Overdue', tickets.filter((t) => isOverdue(t)).length],
+    ['Visits checked in', visitStats(tickets, events).visits],
     ...section('By status', countBy(tickets, 'status', STATUSES)),
     ...section('By category', countBy(tickets, 'category', CATEGORIES)),
     ...section('By priority', countBy(tickets, 'priority', PRIORITIES)),
