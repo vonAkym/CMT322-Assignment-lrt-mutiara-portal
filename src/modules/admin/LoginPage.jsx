@@ -8,15 +8,17 @@ import usePageTitle from '../../shared/usePageTitle.js';
 import AuthPage from './AuthPage.jsx';
 import ResendLink from './ResendLink.jsx';
 
-// Supabase's messages, in plain words (the sign-up page uses it too).
+// Supabase's messages, in plain words (the other account pages use it too).
 export function explain(err) {
   const m = err?.message || '';
   if (/invalid login credentials/i.test(m)) return 'Wrong email or password. Please check them and try again.';
   if (/email not confirmed/i.test(m)) return 'This email has not been confirmed yet. Open the link in the confirmation email first.';
   if (/user already registered|already been registered/i.test(m)) return 'An account with this email already exists. Sign in instead.';
   if (/for security purposes|rate limit/i.test(m)) return 'Too many emails were asked for. Please wait a while and try again.';
-  if (/error sending|not authorized/i.test(m)) return 'We could not send the confirmation email. Check the address, or try again later.';
+  if (/error sending|not authorized/i.test(m)) return 'We could not send the email. Check the address, or try again later.';
   if (/failed to fetch|network/i.test(m)) return 'Could not reach the server. Check your connection and try again.';
+  if (/different from the old password/i.test(m)) return 'That is already your password. Choose a different one, or keep it and go on.';
+  if (/session missing|session_not_found|session from session_id/i.test(m)) return 'This link has run out. Ask for a new one from the sign-in page.';
   return m || 'Could not sign in. Please try again.';
 }
 
@@ -92,6 +94,7 @@ export default function LoginPage() {
             </button>
           </div>
           {errs.password && <p className="err" id="lp-err">{errs.password}</p>}
+          <Link className="auth-forgot" to="/forgot" state={{ ...state, email: v.email }}>Forgot your password?</Link>
         </div>
         {formErr && <p className="err" id="lf-err" role="alert">{formErr}</p>}
         {unconfirmed && <ResendLink email={v.email} />}

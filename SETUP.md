@@ -125,6 +125,12 @@ Supabase's built-in email service only sends 2 emails per hour, and only to memb
 
 The app password goes in the Supabase dashboard only. Never put it in this repository. With your own mail account the limit is 30 emails per hour, which you can raise under **Authentication, Rate Limits**.
 
+### Forgotten passwords
+
+**Forgot your password?** on the sign-in page (`/#/forgot`) emails a link for choosing a new one, to residents and staff alike. It uses the same mail account as the confirmation email, so it needs **Custom SMTP** (above) but no other setup. The link works once and opens `/#/new-password`, already signed in. Saving a new password signs the account out on every other device. The page says the same for an email without an account, so it can't be used to find out who has one.
+
+The link comes back to the address that asked for it: the live site and the preview both work. For another address, such as `http://localhost:5173/`, add `http://localhost:5173/**` to **Redirect URLs**, or the link opens the live site instead. The wording of the email is in Supabase under **Authentication, Emails, Reset password**.
+
 ### Emails about complaints
 
 The Report form asks for a name and an email address, unless the person ticks **Submit without my name and email**. When there is an address, the Edge Function `complaint-email` (`supabase/functions/complaint-email/`) emails them the ticket number and tracking link from the project Gmail. When staff then change the ticket's status, the database (trigger `tickets_status_email`, through the `pg_net` extension) asks the same function to email the new status. It is free: it runs on Supabase's free plan and uses the same Gmail account as the sign-up emails. Set it up once:
@@ -146,7 +152,7 @@ Each module has its own folder in `src/modules/`. Inside it, `api.js` holds that
 | 1. Advisories | `advisories/` | Home, Advisories, advisory detail, Schedule, Manage advisories (list, new and edit pages), urgent banner | `listAdvisories()`, `getAdvisory()`, `hubSummary()`, `listUrgent()`, `listSchedule()`, `listMyAdvisories()`, `saveAdvisory()`, `publishAdvisory()`, `endAdvisory()`, `uploadAdvisoryPhoto()`, `subscribeToZone()` | Sending the zone alert emails (needs a mail service; sign-ups are already saved) |
 | 2. Map | `map/` | Map (OpenStreetMap, drawn with Leaflet), Edit the map (staff) | `listMapFeatures()`, `findPlace()`, `saveMapFeature()`, `deleteMapFeature()`, `listAdvisoryTitles()` | Trace the sample routes onto their real roads with **Edit the map**; check the station positions in `line.js` |
 | 3. Complaints | `complaints/` | Report (with a QR code for the new ticket), Feedback, My complaints and one complaint's page (signed-in residents) | `submitTicket()`, `emailTicket()`, `trackTicket()`, `listMyTickets()`, `getMyTicket()` | Done |
-| 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Visit check-in (scans a ticket's QR code), Manage staff roles | `signIn()`, `signUp()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `checkInTicket()`, `listVisits()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
+| 4. Admin | `admin/` | Sign in (staff and residents), Create a resident account, Forgot password, Admin dashboard (ticket list, filters, figures, overdue list, report download and print), ticket page (reply, escalate), Visit check-in (scans a ticket's QR code), Manage staff roles | `signIn()`, `signUp()`, `requestPasswordReset()`, `setPassword()`, `signOut()`, `myProfile()`, `listTickets()`, `listTicketEvents()`, `getTicket()`, `updateTicket()`, `ticketPhotoUrl()`, `listStaff()`, `replyToTicket()`, `escalateTicket()`, `checkInTicket()`, `listVisits()`, `listAccounts()`, `setAccount()` | Done (UC01 to UC12) |
 
 `listZones()` is shared and lives in `src/shared/supabase.js`; the `ZoneSelect` dropdown uses it.
 

@@ -3,6 +3,7 @@
 // Any page can call useStaff() to read { ready, user, profile, staff, resident } or to call signIn(), signUp() and signOut().
 import { createContext, useContext, useEffect, useState } from 'react';
 import { sb } from './supabase.js';
+import { clearResetting } from './emailLink.js';
 import { clearActive, isIdle, markActive } from './idle.js';
 import { myProfile, signIn as apiSignIn, signOut as apiSignOut, signUp as apiSignUp } from '../modules/admin/api.js';
 
@@ -83,6 +84,7 @@ export function StaffProvider({ children }) {
 
   const signOut = async () => {
     clearActive();
+    clearResetting();
     await apiSignOut();
   };
 

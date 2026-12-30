@@ -436,7 +436,8 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 .auth-form label { margin-bottom: 8px; font-size: 15px; }
 .auth-form .in { min-height: 52px; font-size: 16px; }
 .auth-form .err { margin-top: 8px; font-size: 14px; }
-.auth-form #sp-hint { margin-top: 8px; font-size: 14px; }
+.auth-form #sp-hint, .auth-form #np-hint { margin-top: 8px; font-size: 14px; }
+.auth-forgot { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--pri); font-weight: 600; font-size: 15px; }
 .auth .btn { width: 100%; min-height: 52px; font-size: 16px; }
 .auth-next { margin-top: 40px; padding-top: 36px; border-top: 1px solid var(--ln); }
 .auth-next h2 { margin: 0 0 8px; font-size: 20px; }

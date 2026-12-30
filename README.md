@@ -108,7 +108,7 @@ flowchart TB
       M1["Module 1: advisories<br/>home, advisories, schedule, Manage advisories"]
       M2["Module 2: map"]
       M3["Module 3: complaints<br/>report, feedback"]
-      M4["Module 4: admin<br/>sign-in, sign-up, dashboard"]
+      M4["Module 4: admin<br/>sign-in, sign-up, new password, dashboard"]
     end
     subgraph Supabase
       DB[("Postgres<br/>tables, RLS rules, functions")]
