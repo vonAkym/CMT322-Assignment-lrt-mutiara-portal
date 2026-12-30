@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useZones } from '../../shared/ZoneSelect.jsx';
+import { PlaceMap } from '../advisories/AdvisoryMap.jsx';
 import { useStaff } from '../../shared/staff.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { day } from '../../shared/util.js';
@@ -171,6 +172,12 @@ export default function TicketPage() {
       <div className="adv">
         <div className="stack">
           <div className="card"><h2>The complaint</h2><p><Para text={t.description} /></p></div>
+          {t.lat != null && (
+            <div className="card stack"><h2>Where it is</h2>
+              <PlaceMap lat={t.lat} lng={t.lng} name={t.location || t.ticket_no} label="Map showing the spot the resident marked" />
+              <p><a href={`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}`} target="_blank" rel="noopener">Get directions in Google Maps</a></p>
+            </div>
+          )}
           <div className="card"><h2>Photo</h2>
             {t.photo_path ? <Photo path={t.photo_path} alt={`Photo sent with ${t.ticket_no}`} /> : <p className="mut">No photo was sent.</p>}
           </div>

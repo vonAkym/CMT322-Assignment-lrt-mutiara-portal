@@ -27,14 +27,15 @@ export const hasRoute = (kind) => kind in ROUTE;
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const PENANG = [[5.17, 100.14], [5.53, 100.5]]; // the map cannot be dragged far outside this box
+export const inPenang = (lat, lng) => lat >= PENANG[0][0] && lat <= PENANG[1][0] && lng >= PENANG[0][1] && lng <= PENANG[1][1];
 const LINE_BOUNDS = STATIONS.map((s) => [s.lat, s.lng]);
 
 // Shows the whole line.
 export const resetView = (map) => map.fitBounds(LINE_BOUNDS, { padding: [24, 24] });
 
 // Draws the base map inside the element `el` and returns the Leaflet map. Call map.remove() when the page closes.
-export function createMap(el) {
-  const map = L.map(el, { minZoom: 11, maxBounds: PENANG, maxBoundsViscosity: 0.8 });
+export function createMap(el, options = {}) {
+  const map = L.map(el, { minZoom: 11, maxBounds: PENANG, maxBoundsViscosity: 0.8, ...options });
   L.tileLayer(TILES, { maxZoom: 19, attribution: CREDIT }).addTo(map);
   resetView(map);
   return map;

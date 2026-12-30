@@ -1,5 +1,5 @@
 // What a resident does on the site, from start to finish. Saving is answered with fake replies (see helpers.js).
-import { test, expect, open, overflows, fakeWrites, allow } from './helpers.js';
+import { fillReport, test, expect, open, overflows, fakeWrites, allow } from './helpers.js';
 
 const isPhone = (page) => page.viewportSize().width < 600;
 // On a phone the menu links are inside the ☰ menu.
@@ -98,7 +98,7 @@ test.describe('Module 2: map', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Report an issue here' }).click();
     await expect(page).toHaveURL(/#\/report\?location=/);
-    await expect(page.getByLabel('Location')).toHaveValue(label.split(',')[0]);
+    await expect(page.getByLabel('Street or landmark')).toHaveValue(label.split(',')[0]);
     void errors;
   });
 
@@ -137,7 +137,7 @@ test.describe('Module 3: report and track', () => {
     await open(page, '/report');
     await page.getByLabel('Category').selectOption('Noise');
     await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
-    await page.getByLabel('Location').fill('Komtar');
+    await fillReport(page);
     await page.getByRole('button', { name: 'Submit complaint' }).click();
     await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
     expect(await overflows(page), 'the longer number fits the screen').toBe(false);
@@ -176,6 +176,7 @@ test.describe('Module 3: report and track', () => {
     });
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Dust on the shop front');
+    await fillReport(page);
     await page.getByRole('button', { name: 'Submit complaint' }).click();
     const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0002-H3MW9P\./ });
     await expect(qr).toBeVisible();
@@ -199,12 +200,76 @@ test.describe('Module 3: report and track', () => {
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
     await page.getByLabel(/^Photo/).setInputFiles('public/assets/img/advisory-footpath.jpg');
+    await fillReport(page);
     await page.getByRole('button', { name: 'Submit complaint' }).click();
     await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
     await expect(page.getByText('Your photo could not be uploaded.')).toHaveCount(0);
     expect(seen).toHaveLength(2);
     expect(seen[0]).toMatch(/^[0-9a-f-]{36}\.jpg$/);
     expect(seen[1]).toBe(seen[0]);
+    void errors;
+  });
+
+  test('the spot can be marked with the device location, moved on the map, and is sent (saving is faked)', async ({ page, context, errors }) => {
+    await fakeWrites(page);
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 5.4141, longitude: 100.3293, accuracy: 10 });
+    let sent;
+    page.on('request', (r) => { if (r.url().includes('/rpc/submit_ticket') && r.method() === 'POST') sent = r.postDataJSON(); });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
+    await page.getByRole('button', { name: 'Use my current location' }).click();
+    await expect(page.getByText(/Pin placed at your location/)).toBeVisible();
+    await expect(page.locator('.lmap .mpin-spot')).toBeVisible();
+    await expect(page.getByLabel('Area', { exact: true }).locator('option:checked')).toHaveText('Komtar');
+    await page.locator('.lmap').click({ position: { x: 60, y: 150 } });
+    await expect(page.getByText(/^Pin at /)).toBeVisible();
+    await page.getByLabel('Submit without my name and email').check();
+    await expect(page.getByLabel('Your name')).toHaveCount(0);
+    expect(await overflows(page)).toBe(false);
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    await expect(page.getByText('LRT-2099-0001-K7F2QX')).toBeVisible();
+    expect(sent.p_lat).toBeCloseTo(5.4141, 1);
+    expect(sent.p_lng).toBeLessThan(100.3293); // moved to the left of the first place
+    expect(sent).toMatchObject({ p_name: null, p_anonymous: true });
+    expect(sent.p_location).toMatch(/^Map pin 5\.\d{5}, 100\.\d{5}$/);
+    await expect(page.locator('.lmap .mpin-spot')).toHaveCount(0); // a fresh map for the next complaint
+    void errors;
+  });
+
+  test('a device outside Penang, or one that refuses, places no pin', async ({ page, context }) => {
+    await open(page, '/report');
+    await page.getByRole('button', { name: 'Use my current location' }).click();
+    await expect(page.getByText(/Location access is turned off/)).toBeVisible();
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 3.139, longitude: 101.687, accuracy: 10 });
+    await page.getByRole('button', { name: 'Use my current location' }).click();
+    await expect(page.getByText(/Your location is outside Penang/)).toBeVisible();
+    await expect(page.locator('.lmap .mpin-spot')).toHaveCount(0);
+  });
+
+  test('a spot clicked on the map page is still marked on the report form', async ({ page }) => {
+    await open(page, '/map');
+    await page.locator('.lmap').click({ position: { x: 40, y: 300 } });
+    await page.getByRole('button', { name: 'Report an issue here' }).click();
+    await expect(page).toHaveURL(/#\/report\?at=5\./);
+    await expect(page.locator('.lmap .mpin-spot')).toBeVisible();
+  });
+
+  // The email itself is sent by the Edge Function complaint-email; here its answer is faked, so nothing is sent.
+  test('a visitor who gives an address is told a confirmation was sent (saving and sending are faked)', async ({ page, errors }) => {
+    await fakeWrites(page);
+    let asked;
+    page.on('request', (r) => { if (r.url().includes('/functions/v1/complaint-email') && r.method() === 'POST') asked = r.postDataJSON(); });
+    await open(page, '/report');
+    await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
+    await page.getByLabel('Your name').fill('Mei');
+    await page.getByLabel(/^Email for updates/).fill('mei@example.com');
+    await page.locator('.lmap').click();
+    await page.getByRole('button', { name: 'Submit complaint' }).click();
+    await expect(page.getByText(/We sent a confirmation to mei@example\.com/)).toBeVisible();
+    expect(asked).toEqual({ ticketNo: 'LRT-2099-0001-K7F2QX', email: 'mei@example.com' });
+    expect(await overflows(page)).toBe(false);
     void errors;
   });
 
@@ -216,13 +281,13 @@ test.describe('Module 3: report and track', () => {
     }));
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Piling after 10 pm every night');
-    await page.getByLabel('Location').fill('Komtar');
+    await fillReport(page);
     await page.getByRole('button', { name: 'Submit complaint' }).click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('A lot of complaints have been sent without an account in the last hour.');
     await expect(alert).toContainText('sign in and send it with your name');
     await expect(page.getByLabel('Describe the issue')).toHaveValue('Piling after 10 pm every night');
-    await expect(page.getByLabel('Location')).toHaveValue('Komtar');
+    await expect(page.getByLabel('Street or landmark')).toHaveValue('Opposite the school gate');
     await expect(page.getByText('Your ticket number', { exact: true })).toHaveCount(0);
     expect(await overflows(page)).toBe(false);
     allow(errors, /status of 400/); // the browser always logs a refused request; the page itself logs nothing

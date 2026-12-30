@@ -94,9 +94,11 @@ test('the Report form sends the chosen area with the complaint', async ({ page, 
   await page.route('**/rest/v1/rpc/submit_ticket', async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ json: 'LRT-2099-0003-P9TZ4C' }); });
   await page.goto('./#/report');
   await page.getByLabel('Describe the issue').fill('Blocked entrance to my shop');
-  const area = page.getByLabel('Area (optional)');
+  const area = page.getByLabel('Area', { exact: true });
   await expect(area.locator('option')).not.toHaveCount(1); // the areas have loaded
   await area.selectOption({ index: 1 });
+  await page.getByLabel('Street or landmark').fill('Lebuh Chulia');
+  await page.getByLabel('Submit without my name and email').check();
   await page.getByRole('button', { name: 'Submit complaint' }).click();
   await expect(page.getByText('LRT-2099-0003-P9TZ4C')).toBeVisible();
   expect(sent.p_zone_id).toBeGreaterThan(0);

@@ -24,12 +24,22 @@ export async function open(page, path) {
   await expect(page.locator('h1').first()).toBeVisible();
 }
 
+// Fills in what the Report form needs besides the description, when a test is about something else.
+export async function fillReport(page) {
+  await page.getByLabel('Street or landmark').fill('Opposite the school gate');
+  const area = page.getByLabel('Area', { exact: true });
+  await expect(area.locator('option')).not.toHaveCount(1); // the areas have loaded
+  await area.selectOption({ index: 1 });
+  await page.getByLabel('Submit without my name and email').check();
+}
+
 // True when the page is wider than the screen (sideways scrolling).
 export const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 // Fake Supabase replies for anything that would save data. Unlisted requests still reach the real project.
 export async function fakeWrites(page, { ticketNo = 'LRT-2099-0001-K7F2QX', track = null } = {}) {
   await page.route('**/rest/v1/rpc/submit_ticket', (r) => r.fulfill({ json: ticketNo }));
+  await page.route('**/functions/v1/complaint-email', (r) => r.fulfill({ json: { sent: true }, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } }));
   await page.route('**/storage/v1/object/ticket-photos/**', (r) => r.fulfill({ json: { Key: 'ticket-photos/x.jpg' } }));
   await page.route('**/rest/v1/subscriptions*', (r) => r.fulfill({ status: 201, body: '' }));
   if (track) await page.route('**/rest/v1/rpc/track_ticket', (r) => r.fulfill({ json: track }));
