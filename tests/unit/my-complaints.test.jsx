@@ -10,7 +10,11 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { SAMPLE_ZONES: z } = await import('./helpers/render.jsx');
   return { ...(await orig()), sb: f.sb, listZones: async () => z };
 });
-const staffMock = vi.hoisted(() => ({ value: { resident: true } }));
+vi.mock('../../src/modules/advisories/AdvisoryMap.jsx', async (orig) => ({
+  ...(await orig()), LocationPicker: ({ onChange }) => <button type="button" onClick={() => onChange({ lat: 5.42, lng: 100.335 })}>Mark the spot</button>,
+}));
+const RESIDENT = { resident: true, user: { email: 'mei@example.com' }, profile: { full_name: 'Mei Ling' } };
+const staffMock = vi.hoisted(() => ({ value: null }));
 vi.mock('../../src/shared/staff.jsx', () => ({ useStaff: () => staffMock.value }));
 
 const api = await import('../../src/modules/complaints/api.js');
@@ -24,7 +28,7 @@ const TICKET = (o = {}) => ({
   escalated_at: null, photo_path: null, reporter_name: 'Mei Ling', is_anonymous: false, zones: { name: 'George Town' }, ...o,
 });
 
-beforeEach(() => { fake.reset(); fake.user = { id: 'res-1' }; vi.restoreAllMocks(); staffMock.value = { resident: true }; });
+beforeEach(() => { fake.reset(); fake.user = { id: 'res-1' }; vi.restoreAllMocks(); staffMock.value = RESIDENT; });
 
 describe('sending a complaint', () => {
   const file = new File(['x'], 'a.png', { type: 'image/png' });
@@ -38,6 +42,14 @@ describe('sending a complaint', () => {
     const path = fake.calls[0][2].p_photo_path;
     expect(path).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/);
     expect(fake.calls[1]).toEqual(['upload', 'ticket-photos', path]);
+  });
+
+  it('sends the pin only when there is one, so a complaint without one works on a database without pins', async () => {
+    fake.result = { data: 'LRT-2026-0042-K7F2QX', error: null };
+    await api.submitTicket({ ...complaint, pin: { lat: 5.42, lng: 100.335 } });
+    expect(fake.calls[0][2]).toMatchObject({ p_lat: 5.42, p_lng: 100.335 });
+    await api.submitTicket({ ...complaint, pin: null });
+    expect(fake.calls[1][2]).not.toHaveProperty('p_lat');
   });
 
   it('uploads no photo when the complaint is refused', async () => {
@@ -185,6 +197,7 @@ describe('Report page for a signed-in resident', () => {
     const { user } = renderPage(<ReportPage />, { path: '/report', others: ['/my-complaints/:no'] });
     expect(screen.getByText('You are signed in, so this complaint will also appear in My complaints.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Mark the spot' }));
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     await user.click(await screen.findByRole('link', { name: 'My complaints' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/my-complaints/LRT-2026-0042-K7F2QX');
@@ -196,6 +209,7 @@ describe('Report page for a signed-in resident', () => {
     await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
     expect(screen.getByText(/not linked to your account and will not appear in My complaints/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Describe the issue'), 'Blocked entrance');
+    await user.click(screen.getByRole('button', { name: 'Mark the spot' }));
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText('LRT-2026-0043-P9TZ4C')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'My complaints' })).not.toBeInTheDocument();

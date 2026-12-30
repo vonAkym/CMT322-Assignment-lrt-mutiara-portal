@@ -78,7 +78,7 @@ function Advisory({ a }) {
           <div className="card stack">
             <h2>Something wrong near these works?</h2>
             <p className="mut">Tell the team about noise, dust, damage or blocked access and get a ticket number.</p>
-            <button type="button" className="btn" onClick={() => navigate(reportUrl(a.location || a.title))}>Report an issue here</button>
+            <button type="button" className="btn" onClick={() => navigate(reportUrl(a.location || a.title, a))}>Report an issue here</button>
             <button type="button" className="btn s" onClick={() => navigate(a.lat != null && a.lng != null ? mapUrl(a) : '/map')}>Open the disruption map</button>
           </div>
         </aside>

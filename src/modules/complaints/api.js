@@ -4,13 +4,15 @@ import { sb, ok, checkPhoto, photoName } from '../../shared/supabase.js';
 // Sends the complaint, then its photo: the database only accepts a photo for a complaint that was just sent, so photos
 // follow the hourly limit too (20261228010000_complaint_limits.sql). Returns { ticketNo, photoFailed }; ticketNo is e.g.
 // LRT-2026-0003-K7F2QX. photoFailed is true when the complaint was saved but its photo was not.
-// zoneId is the area chosen on the form (optional); staff filter and count tickets by it (Module 4).
-export async function submitTicket({ category, description, location, zoneId, name, anonymous, file }) {
+// pin is the spot marked on the map, { lat, lng } or null; staff see it on the ticket (20261230030000_complaint_pins.sql).
+// zoneId is the area chosen on the form (required without a pin); staff filter and count tickets by it (Module 4).
+export async function submitTicket({ category, description, location, pin, zoneId, name, anonymous, file }) {
   if (file) checkPhoto(file);
   const photoPath = file ? photoName(file) : null;
   const ticketNo = ok(await sb.rpc('submit_ticket', {
     p_category: category, p_description: description, p_location: location || null,
     p_photo_path: photoPath, p_name: name || null, p_anonymous: !!anonymous,
+    ...(pin ? { p_lat: pin.lat, p_lng: pin.lng } : {}),
     ...(zoneId ? { p_zone_id: +zoneId } : {}),
   }));
   if (!file) return { ticketNo, photoFailed: false };

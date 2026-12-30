@@ -31,7 +31,7 @@ test('staff drop a pin on the map when posting an advisory', async ({ page, erro
   await page.getByLabel(/^Title/).fill('Lane closure near Komtar');
   const map = page.getByRole('region', { name: /Map for placing the works location/ });
   await expect(page.getByText('No pin yet. Click the map where the works are.')).toBeVisible();
-  await map.click({ position: { x: 150, y: 120 } });
+  await map.click(); // its middle, which is in Penang on every screen size
   await expect(map.locator('.mpin-spot')).toBeVisible();
   await expect(page.getByText(/^Pin at 5\.\d+, 100\.\d+/)).toBeVisible();
   await page.getByRole('button', { name: 'Save as draft' }).click();

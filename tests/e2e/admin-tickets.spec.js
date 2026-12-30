@@ -4,7 +4,7 @@
 import { test, expect, fakeSignIn, fakeTickets } from './helpers.js';
 
 const TICKETS = [
-  { id: 1, ticket_no: 'LRT-2026-0001', category: 'Noise', description: 'Piling after 10 pm', location: 'Komtar', photo_path: null, reporter_name: 'Ali', is_anonymous: false, status: 'Submitted', priority: 'Medium', assigned_to: null, created_at: '2026-11-01T02:00:00Z' },
+  { id: 1, ticket_no: 'LRT-2026-0001', category: 'Noise', description: 'Piling after 10 pm', location: 'Komtar', photo_path: null, reporter_name: 'Ali', is_anonymous: false, status: 'Submitted', priority: 'Medium', assigned_to: null, lat: 5.4141, lng: 100.3293, created_at: '2026-11-01T02:00:00Z' },
   { id: 2, ticket_no: 'LRT-2026-0002', category: 'Dust', description: 'Dust on parked cars', location: 'Jalan Sample', photo_path: null, reporter_name: null, is_anonymous: true, status: 'In progress', priority: 'High', assigned_to: 'Construction Team', created_at: '2026-11-03T02:00:00Z' },
   { id: 3, ticket_no: 'LRT-2026-0003-K7F2QX', category: 'Blocked access', description: 'Shop entrance blocked by barriers', location: 'Lebuh Chulia', photo_path: null, reporter_name: 'Mei Ling', is_anonymous: false, status: 'Resolved', priority: 'Low', assigned_to: 'Ravi', created_at: '2026-11-02T02:00:00Z' },
 ];
@@ -138,4 +138,15 @@ test('the ticket page and dashboard fit the screen', async ({ page }) => {
   await page.goBack();
   await expect(rows(page)).toHaveCount(3);
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test('a ticket with a pin shows it on a map with directions; one without has no map', async ({ page, errors }) => {
+  await page.getByRole('link', { name: 'LRT-2026-0001' }).click();
+  await expect(page.getByRole('heading', { name: 'Where it is' })).toBeVisible();
+  await expect(page.locator('.lmap .mpin-spot')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get directions in Google Maps' })).toHaveAttribute('href', /destination=5\.4141,100\.3293$/);
+  await page.goto('./#/admin/tickets/LRT-2026-0002');
+  await expect(page.getByRole('heading', { name: 'LRT-2026-0002' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where it is' })).toHaveCount(0);
+  void errors;
 });

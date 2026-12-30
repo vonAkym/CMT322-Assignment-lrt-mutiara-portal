@@ -10,13 +10,16 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { fake: f } = await import('./helpers/fakeSupabase.js');
   return { ...(await orig()), sb: f.sb, listZones: async () => [] };
 });
+vi.mock('../../src/modules/advisories/AdvisoryMap.jsx', async (orig) => ({
+  ...(await orig()), LocationPicker: ({ onChange }) => <button type="button" onClick={() => onChange({ lat: 5.42, lng: 100.335 })}>Mark the spot</button>,
+}));
 const account = vi.hoisted(() => ({ value: null }));
 vi.mock('../../src/shared/staff.jsx', () => ({ useStaff: () => account.value }));
 const api = await import('../../src/modules/complaints/api.js');
 const { default: ReportPage } = await import('../../src/modules/complaints/ReportPage.jsx');
 
 const NO = 'LRT-2026-0042-K7F2QX';
-const RESIDENT = { resident: true, user: { email: 'mei@example.com' } };
+const RESIDENT = { resident: true, user: { email: 'mei@example.com' }, profile: { full_name: 'Mei Ling' } };
 beforeEach(() => { fake.reset(); vi.restoreAllMocks(); account.value = null; });
 
 describe('the email', () => {
@@ -78,6 +81,9 @@ describe('Report page', () => {
   };
   const send = async (user) => {
     await user.type(screen.getByLabelText('Describe the issue'), 'Dust on the shop front');
+    await user.click(screen.getByRole('button', { name: 'Mark the spot' }));
+    const name = screen.queryByLabelText('Your name');
+    if (name && !name.value) await user.type(name, 'Ali');
     await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
   };
 
@@ -88,9 +94,13 @@ describe('Report page', () => {
     expect(await screen.findByText(/We sent a confirmation to ali@example\.com/)).toBeInTheDocument();
     expect(api.emailTicket).toHaveBeenCalledWith(NO, 'ali@example.com');
   });
-  it('sends no email when the box is empty', async () => {
+  it('needs an address, and sends no email when the visitor chose to leave it out', async () => {
     const { user } = setup();
     await send(user);
+    expect(screen.getByText(/Please enter your email/)).toBeInTheDocument();
+    expect(api.submitTicket).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('checkbox', { name: /without my name and email/ }));
+    await user.click(screen.getByRole('button', { name: 'Submit complaint' }));
     expect(await screen.findByText(NO)).toBeInTheDocument();
     expect(api.emailTicket).not.toHaveBeenCalled();
     expect(screen.queryByText(/confirmation to|could not be sent/)).not.toBeInTheDocument();
@@ -109,23 +119,16 @@ describe('Report page', () => {
     expect(await screen.findByText('The confirmation email could not be sent.')).toBeInTheDocument();
     expect(screen.getByText(NO)).toBeInTheDocument();
   });
-  it('fills in a resident’s own address, but not for a complaint without a name', async () => {
+  it('fills in a resident’s own name and address, and sends neither when they tick the box', async () => {
     account.value = RESIDENT;
     const { user } = setup();
     expect(box()).toHaveValue('mei@example.com');
-    await user.click(screen.getByRole('checkbox', { name: /without my name/ }));
-    expect(box()).toHaveValue('');
-    expect(screen.getByText(/Leave this empty to stay anonymous/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Your name')).toHaveValue('Mei Ling');
+    await user.click(screen.getByRole('checkbox', { name: /without my name and email/ }));
+    expect(screen.queryByLabelText(/^Email for updates/)).not.toBeInTheDocument();
     await send(user);
     expect(await screen.findByText(NO)).toBeInTheDocument();
-    expect(api.emailTicket).not.toHaveBeenCalled();
-  });
-  it('lets a resident empty the box', async () => {
-    account.value = RESIDENT;
-    const { user } = setup();
-    await user.clear(box());
-    await send(user);
-    expect(await screen.findByText(NO)).toBeInTheDocument();
+    expect(api.submitTicket).toHaveBeenCalledWith(expect.objectContaining({ anonymous: true, name: '' }));
     expect(api.emailTicket).not.toHaveBeenCalled();
   });
 });

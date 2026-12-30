@@ -1,7 +1,7 @@
 // The Content-Security-Policy of the built site (csp.js, added by vite.config.js at build time).
 // Each page is opened while the browser reports anything the policy blocks, and the test fails if there is any.
 // Saving, sign-in, the place search and the photos are faked (helpers.js), but the map tiles come from OpenStreetMap.
-import { test, expect, open, fakeWrites, fakeSignIn, fakeTickets, fakeAdvisories, signInAsStaff } from './helpers.js';
+import { fillReport, test, expect, open, fakeWrites, fakeSignIn, fakeTickets, fakeAdvisories, signInAsStaff } from './helpers.js';
 
 // A 1 x 1 PNG, used for every faked photo.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -90,6 +90,7 @@ test('a new complaint shows its QR code (saving is faked)', async ({ page, error
   await fakeWrites(page, { ticketNo: 'LRT-2099-0003-K7F2QX' });
   await open(page, '/report');
   await page.getByLabel('Describe the issue').fill('Dust on the shop front');
+  await fillReport(page);
   await page.getByRole('button', { name: 'Submit complaint' }).click();
   const qr = page.getByRole('img', { name: /QR code for ticket LRT-2099-0003-K7F2QX/ });
   await expect(qr).toBeVisible();
