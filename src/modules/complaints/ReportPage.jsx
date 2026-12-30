@@ -55,7 +55,7 @@ export default function ReportPage() {
   const account = useStaff();
   const resident = !!account?.resident;
   // v.email is null until the box is changed. Until then a resident's own address is filled in, except for a complaint
-  // without a name: the project mailbox keeps a copy of each email, which would link the address to the complaint.
+  // without a name: the address is kept with the complaint, so it would no longer be anonymous.
   const email = v.email ?? ((resident && !v.anonymous && account.user?.email) || '');
 
   // Opening the page again from another marker or advisory fills in the new location.
@@ -109,12 +109,12 @@ export default function ReportPage() {
           <div><label htmlFor="rp">Photo (JPG or PNG, up to 5 MB)</label><input id="rp" ref={fileRef} type="file" accept="image/jpeg,image/png" className="in" />
             {photoErr && <p className="err">{photoErr}</p>}</div>
           <div><label htmlFor="rn">Your name (optional)</label><input id="rn" className="in" maxLength={NAME_MAX} {...field('name')} /></div>
-          <div><label htmlFor="re">Email for a confirmation (optional)</label><input id="re" type="email" className="in" maxLength={EMAIL_MAX} autoComplete="email" placeholder="you@example.com" aria-describedby="re-note" value={email} onChange={(e) => setV({ ...v, email: e.target.value })} />
+          <div><label htmlFor="re">Email for updates (optional)</label><input id="re" type="email" className="in" maxLength={EMAIL_MAX} autoComplete="email" placeholder="you@example.com" aria-describedby="re-note" value={email} onChange={(e) => setV({ ...v, email: e.target.value })} />
             {emailErr && <p className="err">Please check the email address, or leave it empty.</p>}
             <p id="re-note" className="mut small">
               {v.anonymous
-                ? 'Leave this empty to stay anonymous: the project mailbox keeps a copy of each email it sends.'
-                : 'We send your ticket number and tracking link here. The address is not saved with your complaint.'}
+                ? 'Leave this empty to stay anonymous. If you fill it in, your address is kept with the complaint.'
+                : 'We email your ticket number, then each time the status changes. Your address is kept for this, but not shown on the ticket.'}
             </p></div>
           <label style={{ fontWeight: 400 }}><input type="checkbox" checked={v.anonymous} onChange={(e) => setV({ ...v, anonymous: e.target.checked })} /> Submit without my name</label>
           {resident && (
@@ -135,7 +135,7 @@ export default function ReportPage() {
               <div style={{ fontSize: 24, fontWeight: 600 }}>{ticket}</div>
               <p>Keep it to track your complaint.</p>
               {mail?.state === 'sending' && <p>Sending a confirmation to {mail.to}…</p>}
-              {mail?.state === 'sent' && <p>We sent a confirmation to {mail.to}. If you cannot find it, look in your spam folder.</p>}
+              {mail?.state === 'sent' && <p>We sent a confirmation to {mail.to}, and will email you there when the status changes. <b>Check your spam folder:</b> if it is there, choose “Not spam” so the next ones reach your inbox.</p>}
               {mail?.state === 'failed' && <p><b>The confirmation email could not be sent.</b> Your complaint is saved, so please write down the ticket number.</p>}
               {photoLost && <p><b>Your photo could not be uploaded.</b> The team has your complaint, but without the photo.</p>}
               <TicketQr ticketNo={ticket} />

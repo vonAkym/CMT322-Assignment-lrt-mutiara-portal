@@ -215,7 +215,7 @@ test.describe('Module 3: report and track', () => {
     page.on('request', (r) => { if (r.url().includes('/functions/v1/complaint-email') && r.method() === 'POST') asked = r.postDataJSON(); });
     await open(page, '/report');
     await page.getByLabel('Describe the issue').fill('Dust all over the shop front');
-    await page.getByLabel(/^Email for a confirmation/).fill('mei@example.com');
+    await page.getByLabel(/^Email for updates/).fill('mei@example.com');
     await page.getByRole('button', { name: 'Submit complaint' }).click();
     await expect(page.getByText(/We sent a confirmation to mei@example\.com/)).toBeVisible();
     expect(asked).toEqual({ ticketNo: 'LRT-2099-0001-K7F2QX', email: 'mei@example.com' });
