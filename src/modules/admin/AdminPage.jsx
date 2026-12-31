@@ -11,7 +11,8 @@ import { useZones } from '../../shared/ZoneSelect.jsx';
 import { ROLE_NAMES, useStaff } from '../../shared/staff.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
 import { day, todayISO } from '../../shared/util.js';
-import { listStaff, listTicketEvents, listTickets, updateTicket } from './api.js';
+import { notSetUp } from '../../shared/supabase.js';
+import { listRatings, listStaff, listTicketEvents, listTickets, ratingSummary, updateTicket } from './api.js';
 import {
   CATEGORIES, PRIORITIES, STATUSES, FILTER_KEYS, actionError, assigneeOptions, countBy, dueText, duration, filterTickets,
   isOverdue, readFilters, responseStats, submittedAt, summaryReport, ticketRights, visibleTickets, visitStats,
@@ -32,6 +33,23 @@ const Bars = ({ title, counts }) => {
     </div>
   );
 };
+
+// Residents' ratings after a ticket is resolved: the average, how many, and a bar for each number of stars.
+// summary is what rating_summary() returns: { count, average, stars: { "1": n, ..., "5": n } }.
+export function RatingsCard({ summary }) {
+  const counts = Object.fromEntries([5, 4, 3, 2, 1].map((n) => [`${n} ${n === 1 ? 'star' : 'stars'}`, summary.stars?.[n] || 0]));
+  const most = Math.max(1, ...Object.values(counts));
+  return (
+    <div className="card"><h2>Resident ratings</h2>
+      {summary.count ? (
+        <p className="rate-avg">{Number(summary.average).toFixed(1)} <span className="mut small">out of 5, from {summary.count} rating{summary.count === 1 ? '' : 's'}</span></p>
+      ) : <p className="mut">No ratings yet. Residents can rate a ticket once it is resolved.</p>}
+      {Object.entries(counts).map(([k, n]) => (
+        <div className="bar" key={k}><span>{k}</span><i style={{ width: `${(n / most) * 60}%` }} />{n}</div>
+      ))}
+    </div>
+  );
+}
 
 // What a staff member who is not an admin may do, in one sentence.
 const ROLE_HELP = {
@@ -67,9 +85,13 @@ export default function AdminPage() {
   const [staff, setStaff] = useState([]);
   const [saving, setSaving] = useState(null); // id of the ticket being saved
   const [msg, setMsg] = useState(null);       // { ok, text } after a change
+  const [ratings, setRatings] = useState(null); // rating_summary(); null until loaded, or when ratings are not set up
 
   useEffect(() => {
     let live = true;
+    // The ratings figures are optional: before the ratings migration they stay hidden, and the rest of the page works.
+    ratingSummary().then((s) => { if (live) setRatings(s); },
+      (e) => { if (notSetUp(e)) console.warn('Ticket ratings are not set up in the database yet.'); else console.error(e); });
     listTickets().then((l) => { if (live) setTickets(l); }, (e) => { console.error(e); if (live) { setTickets([]); setLoadErr(true); } });
     listTicketEvents().then((l) => { if (live) setEvents(l); }, (e) => console.error(e)); // only the response figures need it
     listStaff().then((s) => { if (live) setStaff(s); }, (e) => console.error(e)); // without it, only the teams are offered
@@ -119,8 +141,15 @@ export default function AdminPage() {
   const admin = profile?.role === 'admin';
 
   // UC11: the figures and the tickets on screen (with the current filters) as a spreadsheet file.
-  const exportCsv = () => {
-    const csv = summaryReport({ tickets: shown, events, zoneName, filters: Object.fromEntries(FILTER_KEYS.map((k) => [k, f[k]])) });
+  // The ratings and their comments are loaded only now, for the report. If they cannot be loaded, the report is still
+  // made, with empty rating columns, and the page says so.
+  const exportCsv = async () => {
+    let list = [];
+    try { list = await listRatings(); } catch (e) {
+      if (notSetUp(e)) console.warn('Ticket ratings are not set up in the database yet.');
+      else { console.error(e); setMsg({ ok: false, text: 'The report was downloaded without the ratings, which could not be loaded.' }); }
+    }
+    const csv = summaryReport({ tickets: shown, events, zoneName, ratings: list, filters: Object.fromEntries(FILTER_KEYS.map((k) => [k, f[k]])) });
     download(`mutiarainfo-tickets-${todayISO()}.csv`, `﻿${csv}`, 'text/csv;charset=utf-8'); // the mark makes Excel read UTF-8
   };
 
@@ -167,6 +196,7 @@ export default function AdminPage() {
         <div className="tcharts">
           <Bars title="Tickets by category" counts={countBy(all, 'category', CATEGORIES)} />
           <Bars title="Tickets by area" counts={byZone} />
+          {ratings && <RatingsCard summary={ratings} />}
         </div>
 
         <div className="card stack noprint">

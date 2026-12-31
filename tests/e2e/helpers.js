@@ -73,6 +73,9 @@ export async function fakeSignIn(page, role = 'admin', name = 'Test Staff') {
     if (headers.authorization?.includes(token)) delete headers.authorization;
     return r.fallback({ headers });
   });
+  // Ratings are read only by staff, so a visitor would be refused: the dashboard gets none, unless a test gives some.
+  await page.route('**/rest/v1/rpc/rating_summary', (r) => r.fulfill({ json: { count: 0, average: null, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } } }));
+  await page.route('**/rest/v1/ticket_ratings*', (r) => r.fulfill({ json: [] }));
 }
 
 // A pretend tickets table for the staff tests (the real one only answers signed-in staff). Call it after fakeSignIn.

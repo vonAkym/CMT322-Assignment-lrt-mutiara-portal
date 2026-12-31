@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import { trackTicket } from './api.js';
 import PageHero from '../../shared/PageHero.jsx';
 import TicketProgress from './TicketProgress.jsx';
+import TicketRating from './TicketRating.jsx';
 
 // Address of this page that looks up a ticket straight away, e.g. after submitting a report.
 // Works for both kinds of ticket number: LRT-2026-0003-K7F2QX (new) and LRT-2026-0001 (tickets from before
@@ -56,6 +57,7 @@ export default function TrackPage() {
             <h2>{t.ticket_no}</h2>
             <p className="mut">{t.category} · {t.location || 'Not given'}<br />Assigned to: {t.assigned_to || 'Unassigned'}</p>
             <TicketProgress t={t} />
+            <TicketRating ticketNo={t.ticket_no} status={t.status} />
           </div>
         )}
       </div>

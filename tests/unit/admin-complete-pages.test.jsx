@@ -11,6 +11,7 @@ vi.mock('../../src/shared/supabase.js', async (orig) => {
   return { ...(await orig()), listZones: async () => SAMPLE_ZONES };
 });
 vi.mock('../../src/modules/admin/api.js', () => ({
+  ratingSummary: vi.fn(async () => null), listRatings: vi.fn(async () => []), // ticket ratings: none
   listTickets: vi.fn(), listTicketEvents: vi.fn(), getTicket: vi.fn(), updateTicket: vi.fn(), listStaff: vi.fn(),
   ticketPhotoUrl: vi.fn(), replyToTicket: vi.fn(), escalateTicket: vi.fn(), listAccounts: vi.fn(), setAccount: vi.fn(),
 }));

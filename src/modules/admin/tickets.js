@@ -179,15 +179,25 @@ export function duration(ms) {
 
 // ---------- UC11: summary report ----------
 // One CSV cell: quoted when it holds a comma, quote or line break, with quotes doubled.
+// CSV formula injection: Excel and Google Sheets run a cell that starts with = + - @ (or a tab or line break before
+// one) as a formula, so a resident could type =HYPERLINK(...) in a complaint or comment and it would run on a staff
+// computer. Text that starts with one of those gets a ' in front, which the spreadsheet shows as plain text.
+// Numbers are written as they are, so counts like -1 never change.
+const FORMULA_START = /^[=+\-@\t\r\n]/;
+export const safeCell = (v) => (typeof v === 'string' && FORMULA_START.test(v) ? `'${v}` : v);
 const cell = (v) => {
-  const s = v == null ? '' : String(v);
+  const s = v == null ? '' : String(safeCell(v));
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (rows) => rows.map((r) => r.map(cell).join(',')).join('\r\n');
 
 // The summary report: when it was made and for which filters, the dashboard figures, then one row per ticket.
 // Opens in Excel or Google Sheets. zoneName(id) gives an area's name.
-export function summaryReport({ tickets, events, zoneName, filters = {}, now = new Date() }) {
+// ratings: the residents' ratings, [{ ticket_id, stars, comment }] (listRatings); tickets without one stay blank.
+export function summaryReport({ tickets, events, zoneName, filters = {}, now = new Date(), ratings = [] }) {
+  const ratingOf = Object.fromEntries(ratings.map((r) => [r.ticket_id, r]));
+  const rated = tickets.map((t) => ratingOf[t.id]).filter(Boolean);
+  const average = rated.length ? Math.round((rated.reduce((n, r) => n + r.stars, 0) / rated.length) * 10) / 10 : null;
   const shown = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join('; ') || 'none';
   const resp = responseStats(tickets, events);
   const section = (title, counts) => [[], [title, 'Tickets'], ...Object.entries(counts).map(([k, n]) => [k, n])];
@@ -203,15 +213,18 @@ export function summaryReport({ tickets, events, zoneName, filters = {}, now = n
     ['Escalated to the government', tickets.filter((t) => t.escalated_at).length],
     ['Overdue', tickets.filter((t) => isOverdue(t)).length],
     ['Visits checked in', visitStats(tickets, events).visits],
+    ['Average rating (out of 5)', average == null ? '–' : average],
+    ['Ratings', rated.length],
     ...section('By status', countBy(tickets, 'status', STATUSES)),
     ...section('By category', countBy(tickets, 'category', CATEGORIES)),
     ...section('By priority', countBy(tickets, 'priority', PRIORITIES)),
     ...section('By area', zones),
     [],
-    ['Ticket', 'Submitted', 'Category', 'Area', 'Location', 'Priority', 'Status', 'Assigned to', 'Due date', 'Overdue', 'Escalated', 'First response', 'Description'],
+    ['Ticket', 'Submitted', 'Category', 'Area', 'Location', 'Priority', 'Status', 'Assigned to', 'Due date', 'Overdue', 'Escalated', 'First response', 'Description', 'Rating', 'Rating comment'],
     ...tickets.map((t) => [
       t.ticket_no, submittedAt(t.created_at), t.category, zoneName(t.zone_id), t.location || '', t.priority, t.status,
       t.assigned_to || 'Unassigned', t.due_on ? day(t.due_on) : '', isOverdue(t) ? 'Yes' : 'No', t.escalated_at ? 'Yes' : 'No', duration(firstResponse(t, events)), t.description,
+      ratingOf[t.id]?.stars ?? '', ratingOf[t.id]?.comment || '',
     ]),
   ]);
 }

@@ -538,3 +538,21 @@ fieldset.plain > legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-
 .mydl dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .mylist { grid-template-columns: 1fr; } .mydl { grid-template-columns: 1fr; gap: 2px; } .mydl dd { margin-bottom: 8px; } }
 .mynote a { color: var(--pri); font-weight: 600; }
+
+/* ===== Rating after a ticket is resolved (complaints/TicketRating.jsx, admin dashboard) ===== */
+/* Filled stars use --c3 (amber), which keeps enough contrast in both themes; empty ones the input border colour. */
+.rate { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ln); display: grid; gap: 12px; }
+.rate h3 { margin: 0; }
+.rate p { margin: 0; }
+.rate .btn { justify-self: start; }
+.rate-later { margin-top: 16px; }
+.rate-stars { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rate-stars legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.rate-stars label { position: relative; cursor: pointer; font-size: 32px; line-height: 1; color: var(--inb); border-radius: 6px; padding: 2px; }
+.rate-stars label.on { color: var(--c3); }
+.rate-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rate-stars label:has(input:focus-visible) { outline: 3px solid var(--pri); outline-offset: 2px; }
+.rate-word { margin-left: 8px; font-size: 14px; }
+.rate-count { font-size: 13px; margin-top: 4px; }
+.rate-shown { color: var(--c3); letter-spacing: 2px; margin-right: 6px; }
+.rate-avg { font-size: 32px; font-weight: 700; margin: 4px 0 0; }

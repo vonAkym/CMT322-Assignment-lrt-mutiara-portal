@@ -46,6 +46,15 @@ export function limitReached(err) {
 // Returns the ticket's status and history, or null when there is no ticket with that number.
 export const trackTicket = async (ticketNo) => ok(await sb.rpc('track_ticket', { p_ticket_no: ticketNo }));
 
+// ---------- Rating after a ticket is resolved (20261231010000_ticket_ratings.sql) ----------
+// Until the migration has been run, the rating form stays hidden (notSetUp in shared/supabase.js tells that error apart).
+// { rated, stars, allowed, sign_in } for the rating form, or null when there is no such ticket. Never the comment.
+export const getTicketRating = async (ticketNo) => ok(await sb.rpc('ticket_rating', { p_ticket_no: ticketNo }));
+
+// Saves 1 to 5 stars and an optional comment. The database refuses a ticket that is not Resolved or already rated.
+export const rateTicket = async (ticketNo, stars, comment) =>
+  ok(await sb.rpc('rate_ticket', { p_ticket_no: ticketNo, p_stars: stars, p_comment: comment?.trim() || null }));
+
 // ---------- My complaints (signed-in residents) ----------
 // Only these columns: the row also holds staff-only fields (escalation reason, priority, due date) that the
 // resident's pages must not show, even though Row Level Security lets the reporter read their own row.

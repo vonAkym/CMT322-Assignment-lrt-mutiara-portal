@@ -70,6 +70,12 @@ export const listVisits = async () =>
 export const listTicketEvents = async () =>
   ok(await sb.from('ticket_events').select('ticket_id, status, kind, created_at').order('created_at'));
 
+// Residents' ratings after a ticket is resolved (20261231010000_ticket_ratings.sql). Staff only get the ratings of the
+// tickets they may see. The dashboard figures are worked out in the database: { count, average, stars: { "1": n, ... } }.
+export const ratingSummary = async () => ok(await sb.rpc('rating_summary'));
+// Every rating with its comment, for the report (CSV) only: loaded when the report is downloaded.
+export const listRatings = async () => ok(await sb.from('ticket_ratings').select('ticket_id, stars, comment'));
+
 // UC12 (admins only): every account with its email, name and role; and changing one account's role and name.
 export const listAccounts = async () => ok(await sb.rpc('list_accounts'));
 export const setAccount = async (userId, role, fullName) =>
