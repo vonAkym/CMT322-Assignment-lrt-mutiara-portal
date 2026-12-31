@@ -101,7 +101,9 @@ test('escalating asks for a reason, then marks the ticket on the page and the da
   await expect(page.locator('.thist li.k-escalated')).toContainText('The damaged drain belongs to the city council.');
 
   await page.getByRole('link', { name: '← All tickets' }).click();
-  await page.getByLabel('Escalated to the government only').check();
+  // click, not check(): the box is ticked just after the click, once the filter is in the page address.
+  await page.getByLabel('Escalated to the government only').click();
+  await expect(page.getByLabel('Escalated to the government only')).toBeChecked();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Escalated');
   void errors;

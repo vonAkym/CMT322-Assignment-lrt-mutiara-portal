@@ -95,6 +95,7 @@ test.describe('with a pretend staff account', () => {
     await header(page).getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(header(page).getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect(page.locator('h1')).toHaveText(/Know the works/); // the home page is showing before the next step
     await page.goto('./#/admin');
     await expect(page.locator('h1')).toHaveText('Sign in');
     void errors;
