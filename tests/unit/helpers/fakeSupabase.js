@@ -10,6 +10,8 @@ export function makeFakeSb() {
     result: { data: [], error: null },
     user: null,
     authListener: null,
+    channels: [], // every realtime channel opened, each with .topic, .handlers and .status (the subscribe callback)
+    removed: [], // the channels closed with removeChannel
   };
   const query = new Proxy({}, {
     get(_, name) {
@@ -31,10 +33,24 @@ export function makeFakeSb() {
       getUser: async () => ({ data: { user: fake.user } }),
       onAuthStateChange: (cb) => { fake.authListener = cb; return { data: { subscription: { unsubscribe() {} } } }; },
     },
+    // Realtime: a test sends a change with ch.handlers[0].cb({...}) and a connection state with ch.status('SUBSCRIBED').
+    channel: (topic) => {
+      const ch = {
+        topic, handlers: [], status: null,
+        on(type, filter, cb) { ch.handlers.push({ type, filter, cb }); return ch; },
+        subscribe(cb) { ch.status = cb; return ch; },
+      };
+      fake.channels.push(ch);
+      return ch;
+    },
+    removeChannel: async (ch) => { fake.removed.push(ch); return 'ok'; },
   };
   // Only the query methods used after from()/rpc(), e.g. ['eq','state','Published'].
   fake.filters = () => fake.calls.filter(([n]) => !['from', 'rpc', 'select'].includes(n));
-  fake.reset = () => { fake.calls.length = 0; fake.result = { data: [], error: null }; };
+  fake.reset = () => {
+    fake.calls.length = 0; fake.result = { data: [], error: null };
+    fake.channels.length = 0; fake.removed.length = 0;
+  };
   return fake;
 }
 

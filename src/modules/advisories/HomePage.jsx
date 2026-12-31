@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import Icon from '../../shared/Icon.jsx';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
 import { hubSummary } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 import AdvisoryCard from './AdvisoryCard.jsx';
 import { advisoriesUrl } from './AdvisoriesPage.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
@@ -38,12 +39,14 @@ export default function HomePage() {
   const [q, setQ] = useState('');
   const [zone, setZone] = useState('');
 
-  // Fresh numbers every time the home page opens.
+  // Fresh numbers every time the home page opens, and again whenever advisories change (live.js).
+  // The old numbers stay on screen while the new ones load.
+  const version = useAdvisoriesVersion();
   useEffect(() => {
     let live = true;
-    hubSummary().then((s) => { if (live) setSummary(s); }, (e) => { console.error(e); if (live) setFailed(true); });
+    hubSummary().then((s) => { if (live) { setSummary(s); setFailed(false); } }, (e) => { console.error(e); if (live) setFailed(true); });
     return () => { live = false; };
-  }, []);
+  }, [version]);
 
   const search = (e) => { e.preventDefault(); navigate(advisoriesUrl({ q, zone })); };
 
