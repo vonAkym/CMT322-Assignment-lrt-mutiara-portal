@@ -99,7 +99,8 @@ export default function AdvisoryPage() {
   useEffect(() => { setA(undefined); }, [id]);
   useEffect(() => {
     let live = true; // another advisory may be opened before this one arrives
-    getAdvisory(id).then((x) => { if (live) setA(x); }, (e) => { console.error(e); if (live) setA(null); });
+    // If loading it again fails (e.g. the connection dropped), the advisory already on screen stays.
+    getAdvisory(id).then((x) => { if (live) setA(x); }, (e) => { console.error(e); if (live) setA((shown) => shown ?? null); });
     return () => { live = false; };
   }, [id, version]);
 
