@@ -8,7 +8,6 @@ import advisories from './modules/advisories/routes.jsx';
 import map from './modules/map/routes.jsx';
 import complaints from './modules/complaints/routes.jsx';
 import admin from './modules/admin/routes.jsx';
-import landing from './landing-alternatives/routes.jsx';
 
 const PAGES = [...advisories, ...map, ...complaints, ...admin];
 
@@ -43,8 +42,6 @@ export default function App() {
             {PAGES.map((p) => <Route key={p.path} path={p.path} element={guard(p)} />)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
-          {/* Landing page alternatives have their own navbar and footer (src/landing-alternatives). */}
-          {landing.map((p) => <Route key={p.path} path={p.path} element={p.element} />)}
         </Routes>
       </StaffProvider>
     </HashRouter>

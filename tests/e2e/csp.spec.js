@@ -36,7 +36,7 @@ test('the built page starts with the policy, and it allows no inline or eval scr
   expect(await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content)).toBe(policy);
 });
 
-for (const path of ['/', '/advisories', '/schedule', '/track', '/login', '/signup', '/landing', '/landing/a', '/landing/b', '/landing/c', '/landing/d']) {
+for (const path of ['/', '/advisories', '/schedule', '/track', '/login', '/signup']) {
   test(`${path} loads nothing the policy blocks`, async ({ page, errors }) => {
     await open(page, path);
     await page.waitForLoadState('networkidle');
