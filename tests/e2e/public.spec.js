@@ -353,11 +353,4 @@ test.describe('navigation', () => {
     await page.keyboard.press('Escape');
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
   });
-
-  test('landing pages link into the site', async ({ page, errors }) => {
-    await open(page, '/landing/d');
-    await page.locator('.lp-foot').getByRole('link', { name: 'Map' }).click();
-    await expect(page.locator('h1').first()).toHaveText('Construction and disruption map');
-    void errors;
-  });
 });

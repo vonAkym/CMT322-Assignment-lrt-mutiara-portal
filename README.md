@@ -31,21 +31,21 @@ This repository holds the full-stack web application built for the group project
 
 ## Screenshots
 
-These pictures show the first prototype (October 2026). The live site has a newer design.
+These pictures show the site at the turn of 2027, with sample data. The complaint form, ticket tracking and dashboard use test tickets.
 
-<p align="center"><img src="docs/screenshots/0-home.png" alt="Home page" width="85%"><br><sub><b>Home.</b> A gradient banner, search with zone filter, three information cards and common questions.</sub></p>
+<p align="center"><img src="docs/screenshots/0-home.jpg" alt="Home page" width="85%"><br><sub><b>Home.</b> Search with an area filter, today's figures, the latest advisories and common questions.</sub></p>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/1-updates.png" alt="Updates page"><br><sub><b>Construction updates.</b> Notices with status labels and filters.</sub></td>
-<td width="50%"><img src="docs/screenshots/2-map.png" alt="Map page"><br><sub><b>Disruption map.</b> A route map with stations, a legend with layers, zoom and pan, and marker details.</sub></td>
+<td width="50%"><img src="docs/screenshots/1-updates.jpg" alt="Advisories page"><br><sub><b>Advisories.</b> Notices with status labels, and filters by area, type, status and date.</sub></td>
+<td width="50%"><img src="docs/screenshots/2-map.jpg" alt="Map page"><br><sub><b>Disruption map.</b> Closures, detours, walkways and shop entrances as layers, a date slider and marker details.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/3-report.png" alt="Report page"><br><sub><b>Report a complaint.</b> A short form that returns a ticket number.</sub></td>
-<td width="50%"><img src="docs/screenshots/4-track.png" alt="Track page"><br><sub><b>Feedback and ticket tracking.</b> Status steps and history.</sub></td>
+<td width="50%"><img src="docs/screenshots/3-report.jpg" alt="Report page"><br><sub><b>Report a complaint.</b> A form with a map pin that returns a ticket number and a QR code.</sub></td>
+<td width="50%"><img src="docs/screenshots/4-track.jpg" alt="Track page"><br><sub><b>Feedback and ticket tracking.</b> Status steps, history, and a star rating once the ticket is resolved.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/screenshots/5-admin.png" alt="Admin dashboard"><br><sub><b>Admin dashboard.</b> Ticket counts, a category chart and ticket management.</sub></td>
+<td colspan="2"><img src="docs/screenshots/5-admin.jpg" alt="Admin dashboard"><br><sub><b>Admin dashboard.</b> Ticket counts, charts, resident ratings, reports and ticket management.</sub></td>
 </tr>
 </table>
 
@@ -53,9 +53,9 @@ These pictures show the first prototype (October 2026). The live site has a newe
 
 | Module | Purpose | Main features |
 | --- | --- | --- |
-| **1. Construction Information Hub** | Share timely and reliable news | Posting advisories with photos and a map pin, works schedule, urgent alert banner, filters by area, type, status and date |
+| **1. Construction Information Hub** | Share timely and reliable news | Posting advisories with photos and a map pin, works schedule, urgent alert banner, filters by area, type, status and date, pages that update without a refresh |
 | **2. Interactive Construction & Disruption Map** | Show what is affected, and where | Route map with stations, legend layers, zoom and pan, date slider, search, marker details, report from the map |
-| **3. Community Feedback & Complaint** | Give residents a voice | Category form, photo check, ticket number, ticket tracking with the team's replies, resident accounts |
+| **3. Community Feedback & Complaint** | Give residents a voice | Category form with a map pin and photo check, ticket number with QR code, emails about the ticket, tracking with the team's replies, star rating for resolved tickets, resident accounts |
 | **4. Admin & Feedback Tracking** | Turn complaints into action | Priority, assignment, status, replies and escalation, QR visit check-in, operational dashboard, CSV report and print to PDF, staff roles |
 
 ## How the modules connect
@@ -216,7 +216,7 @@ Then open the address it prints, usually `http://localhost:5173`. The page reloa
 ## Limitations
 
 - All roads, zones and dates are sample data, not official project information.
-- The site does not send emails about advisories or tickets. Zone alert sign-ups are hidden until it can.
+- The site emails people about their account and their complaints, but not about new advisories. Zone alert sign-ups are hidden until it can.
 - The government approval step and the language switch are not included.
 - On the free plan, Supabase pauses a project that is not used for about a week. Open it before a demo.
 
