@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 import ZoneSelect from '../../shared/ZoneSelect.jsx';
 import { CATS } from '../../shared/util.js';
 import { listAdvisories } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 import AdvisoryCard from './AdvisoryCard.jsx';
 import PageHero from '../../shared/PageHero.jsx';
 import usePageTitle from '../../shared/usePageTitle.js';
@@ -41,8 +42,10 @@ export default function AdvisoriesPage() {
     return () => clearTimeout(t);
   }, [q]);
 
-  // Each filter change asks the database again. "live" makes sure only the newest answer is drawn.
+  // Each filter change asks the database again, and so does any change to the advisories (live.js), with the same
+  // filters. "live" makes sure only the newest answer is drawn.
   const [res, setRes] = useState({ list: null, error: false });
+  const version = useAdvisoriesVersion();
   useEffect(() => {
     let live = true;
     const ended = f.status === 'ended';
@@ -52,7 +55,7 @@ export default function AdvisoriesPage() {
     }).then((list) => { if (live) setRes({ list, error: false }); },
       (e) => { console.error(e); if (live) setRes({ list: [], error: true }); });
     return () => { live = false; };
-  }, [f.q, f.zone, f.category, f.status, f.date, f.urgent]);
+  }, [f.q, f.zone, f.category, f.status, f.date, f.urgent, version]);
 
   const { list, error } = res;
   const ended = f.status === 'ended';

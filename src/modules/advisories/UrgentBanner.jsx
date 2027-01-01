@@ -1,12 +1,14 @@
 // Urgent alert banner (UC05): every urgent advisory (High severity, under way or starting within 3 days; see
 // isUrgent in api.js) scrolls across the top of every page, right to left. Selecting one opens it. The ticker pauses on hover and on keyboard focus, and stands still for
 // visitors who ask their system for reduced motion. The × button hides it for this browser tab, until the urgent
-// advisories change. The list loads again when staff save an advisory and when the visitor comes back to the tab.
+// advisories change. The list loads again whenever advisories change, in any browser (live.js), and when the visitor
+// comes back to the tab.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import Icon from '../../shared/Icon.jsx';
 import { dateRange, todayISO } from '../../shared/util.js';
-import { listUrgent, ADVISORIES_CHANGED } from './api.js';
+import { listUrgent } from './api.js';
+import { useAdvisoriesVersion } from './live.js';
 
 const KEY = 'urgentHidden';
 const SPEED = 60; // pixels per second
@@ -39,22 +41,13 @@ export default function UrgentBanner() {
   const viewRef = useRef(null);
   const listRef = useRef(null);
 
+  // "live" makes sure only the newest answer is drawn when several loads overlap.
+  const version = useAdvisoriesVersion();
   useEffect(() => {
-    let latest = 0; // only the newest answer is drawn when several loads overlap
-    const load = () => {
-      const mine = ++latest;
-      listUrgent().then((l) => { if (mine === latest) setList(order(l)); }, (e) => console.error(e));
-    };
-    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
-    load();
-    window.addEventListener(ADVISORIES_CHANGED, load);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      latest = -1;
-      window.removeEventListener(ADVISORIES_CHANGED, load);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
+    let live = true;
+    listUrgent().then((l) => { if (live) setList(order(l)); }, (e) => console.error(e));
+    return () => { live = false; };
+  }, [version]);
 
   const key = list.map((a) => `${a.id}:${a.updated_at}`).join(',');
   let dismissed = key === hiddenKey;

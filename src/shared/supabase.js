@@ -12,6 +12,11 @@ export const clean = (s) => String(s).replace(/[,()%*]/g, ' ').trim();
 
 export const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
+// True when a database function or table is not there yet, i.e. its migration has not been run. Pages use it to hide
+// a new feature quietly instead of showing an error.
+export const notSetUp = (e) => ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e?.code)
+  || /could not find the (function|table)/i.test(e?.message || '');
+
 // Both photo uploads (complaints and advisories) accept the same files.
 export const isPhotoOk = (file) => ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024;
 export function checkPhoto(file) {

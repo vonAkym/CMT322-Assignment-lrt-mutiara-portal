@@ -44,26 +44,32 @@ Free projects pause after about 7 days with no activity. Open the project or the
 13. New query again. Paste `supabase/migrations/20261230010000_complaint_emails.sql` (limits for the confirmation emails) and click **Run**.
 14. New query again. Paste `supabase/migrations/20261230020000_status_emails.sql` (emails when a ticket's status changes) and click **Run**. On your own project, first change the address in `private.notify_status_change` to your project's.
 15. New query again. Paste `supabase/migrations/20261230030000_complaint_pins.sql` (the spot of a complaint on the map) and click **Run**. On a project whose site is already live, run it before putting the newest site live; the older site keeps working.
-16. New query again. Paste `supabase/seed.sql` and click **Run**.
-17. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
-18. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
-19. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
+16. New query again. Paste `supabase/migrations/20261231000000_advisories_realtime.sql` (Module 1: advisories update live, without a refresh) and click **Run**.
+17. New query again. Paste `supabase/migrations/20261231010000_ticket_ratings.sql` (residents rate a resolved ticket; the dashboard shows the ratings) and click **Run**.
+18. New query again. Paste `supabase/seed.sql` and click **Run**.
+19. New query again. Paste `supabase/seed_advisories.sql` and click **Run**. You can run this one again any time to reset the sample advisories.
+20. New query again. Paste `supabase/seed_map.sql` (Module 2 map features) and click **Run**. Run it again whenever you re-run `seed_advisories.sql`.
+21. Open **Table Editor**. You should see zones, updates, map_features, tickets and the others.
 
-**Already set up before the advisories migration?** Run only steps 3 to 15 and 17.
-**Already set up before the replies migration?** Run only steps 4 to 15.
-**Already set up before the roles migration?** Run only steps 5 to 15. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
-**Already set up before the advisory location migration?** Run only steps 6 to 15. Until it runs, the site still works without map pins
+**Already set up before the advisories migration?** Run only steps 3 to 17 and 19.
+**Already set up before the replies migration?** Run only steps 4 to 17.
+**Already set up before the roles migration?** Run only steps 5 to 17. Until step 5 runs, Manage staff roles says the database needs the latest update, and choosing an area on the Report form fails.
+**Already set up before the advisory location migration?** Run only steps 6 to 17. Until it runs, the site still works without map pins
 (saving a pin says the database needs the update), but each page logs one refused request in the browser console,
 so `npm run test:e2e` fails until it has been run.
-**Already set up before the staff tickets migration?** Run only steps 7 to 15. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
-**Already set up before the due dates migration?** Run only steps 8 to 15. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
-**Already set up before the names migration?** Run only steps 9 to 15. Until step 9 runs, a staff member could take a colleague's name through the API and open that person's tickets.
-**Already set up before the ticket security migration?** Run only steps 10 to 15. Until step 10 runs, new tickets still get the old, easy-to-guess numbers (LRT-2026-0001, LRT-2026-0002, ...) and there is no limit on how many complaints can be sent. Tickets that already exist keep their numbers either way, and the site works with both kinds. After it runs, each signed-in account can send 5 complaints an hour, and visitors and complaints sent without a name 30 an hour in total; the Report form explains when the limit is reached.
-**Already set up before the complaint limits migration?** Put the newest site live, then run only steps 11 to 15. Until it runs, photos can be uploaded without sending a complaint, and one visitor can use up the 30 complaints an hour that all visitors share. After it runs, each internet connection can send 10 complaints an hour without an account (100 for all of them together).
-**Already set up before the visits migration?** Run only steps 12 to 15. Until step 12 runs, the Check-in page finds tickets but says the database needs the latest update when you record a visit, and staff who are not admins could reply to unassigned tickets through the API.
-**Already set up before the complaint emails migration?** Run only steps 13 to 15. Until step 13 runs, complaints still work, but the Report page says the confirmation email could not be sent.
-**Already set up before the status emails migration?** Deploy the newest `complaint-email` function (section 5), then run only steps 14 and 15. Until step 14 runs, only the confirmation is sent.
-**Already set up before the complaint pins migration?** Run only step 15, before putting the newest site live. Until it runs, a complaint with a pin on the map cannot be sent.
+**Already set up before the staff tickets migration?** Run only steps 7 to 17. Until step 7 runs, the website already shows staff only their tickets, but the database still lets any staff member read every ticket.
+**Already set up before the due dates migration?** Run only steps 8 to 17. Until step 8 runs, the site works as before, but saving a due date says the database needs the latest update.
+**Already set up before the names migration?** Run only steps 9 to 17. Until step 9 runs, a staff member could take a colleague's name through the API and open that person's tickets.
+**Already set up before the ticket security migration?** Run only steps 10 to 17. Until step 10 runs, new tickets still get the old, easy-to-guess numbers (LRT-2026-0001, LRT-2026-0002, ...) and there is no limit on how many complaints can be sent. Tickets that already exist keep their numbers either way, and the site works with both kinds. After it runs, each signed-in account can send 5 complaints an hour, and visitors and complaints sent without a name 30 an hour in total; the Report form explains when the limit is reached.
+**Already set up before the complaint limits migration?** Put the newest site live, then run only steps 11 to 17. Until it runs, photos can be uploaded without sending a complaint, and one visitor can use up the 30 complaints an hour that all visitors share. After it runs, each internet connection can send 10 complaints an hour without an account (100 for all of them together).
+**Already set up before the visits migration?** Run only steps 12 to 17. Until step 12 runs, the Check-in page finds tickets but says the database needs the latest update when you record a visit, and staff who are not admins could reply to unassigned tickets through the API.
+**Already set up before the complaint emails migration?** Run only steps 13 to 17. Until step 13 runs, complaints still work, but the Report page says the confirmation email could not be sent.
+**Already set up before the status emails migration?** Deploy the newest `complaint-email` function (section 5), then run only steps 14 to 17. Until step 14 runs, only the confirmation is sent.
+**Already set up before the complaint pins migration?** Run only steps 15 to 17, before putting the newest site live. Until it runs, a complaint with a pin on the map cannot be sent.
+**Already set up before the live updates migration?** Run only steps 16 and 17. Until it runs, the site works as before: pages load fresh advisories when they open, but changes made in another browser need a refresh.
+To check it worked: **Database, Publications, supabase_realtime** lists `updates`.
+**Already set up before the ratings migration?** Run only step 17. Until it runs, the site works as before, without the rating form on resolved tickets or the ratings on the dashboard, and the CSV report has empty rating columns.
+To check it worked: **Table Editor** lists `ticket_ratings`, with a lock (row-level security on).
 
 After step 5, each staff role can do only its own part with tickets: **Admin** everything (priority, assignment, due dates, escalation, staff roles); **Construction Team** the status of, and replies to, tickets given to the Construction Team or to them by name; **Government Officer** the same for escalated tickets and tickets given to the Government Officers or to them by name. Admins see every ticket; the Construction Team and Government Officers only see the tickets given to them (step 7), and the dashboard figures count only those.
 

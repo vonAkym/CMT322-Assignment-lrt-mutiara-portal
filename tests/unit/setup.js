@@ -16,3 +16,10 @@ window.matchMedia ??= (query) => ({
 });
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
+
+// Live advisory updates would open a real connection to Supabase. Page tests get a version that never changes;
+// tests/unit/advisories-live.test.js checks the real module against the fake client.
+vi.mock('../../src/modules/advisories/live.js', () => ({
+  useAdvisoriesVersion: () => 0,
+  onAdvisoriesChange: () => () => {},
+}));
