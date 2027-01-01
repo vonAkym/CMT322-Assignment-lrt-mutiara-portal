@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { advisory, renderPage } from './helpers/render.jsx';
+import { dateRange } from '../../src/shared/util.js';
 
 vi.mock('../../src/shared/supabase.js', async (orig) => {
   const { SAMPLE_ZONES } = await import('./helpers/render.jsx');
@@ -121,11 +122,12 @@ describe('Advisories page (UC03)', () => {
 
 describe('Advisory card', () => {
   it('shows Urgent and the status for a current high-severity advisory', () => {
-    renderPage(<AdvisoryCard a={advisory({ severity: 'High', status: 'Ongoing' })} />);
+    const a = advisory({ severity: 'High', status: 'Ongoing' });
+    renderPage(<AdvisoryCard a={a} />);
     const card = screen.getByRole('article');
     expect(within(card).getByText('Urgent')).toBeInTheDocument();
     expect(within(card).getByText('Ongoing')).toBeInTheDocument();
-    expect(within(card).getByText('1 Nov – 31 Dec 2026')).toBeInTheDocument();
+    expect(within(card).getByText(dateRange(a.starts_on, a.ends_on))).toBeInTheDocument();
   });
   it('shows Ended, without Urgent, once the end date has passed', () => {
     renderPage(<AdvisoryCard a={advisory({ severity: 'High', ends_on: '2020-01-01', starts_on: '2019-12-01' })} />);

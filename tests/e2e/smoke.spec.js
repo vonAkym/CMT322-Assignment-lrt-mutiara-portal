@@ -9,11 +9,6 @@ const PAGES = [
   ['/report', 'Report a complaint'],
   ['/track', 'Feedback and ticket tracking'],
   ['/login', 'Sign in'],
-  ['/landing', 'Landing page alternatives'],
-  ['/landing/a', null],
-  ['/landing/b', null],
-  ['/landing/c', null],
-  ['/landing/d', 'Know the works before you go'],
 ];
 
 for (const [path, title] of PAGES) {

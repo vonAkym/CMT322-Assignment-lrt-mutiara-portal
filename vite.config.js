@@ -30,7 +30,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{js,jsx}'],
-      exclude: ['src/landing-alternatives/Train*.jsx', 'src/main.jsx', 'src/shared/config.js'],
+      exclude: ['src/main.jsx', 'src/shared/config.js'],
       reporter: ['text-summary', 'json-summary'],
     },
   },
